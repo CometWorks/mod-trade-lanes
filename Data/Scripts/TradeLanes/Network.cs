@@ -23,8 +23,9 @@ using VRageMath;
 // - GateEffect: particles on a ring when a ship requests docking or cancels it.
 // - Notification: HUD text and chat lines for the players aboard the ship.
 // - SeatLock: tells a client its USE control (F) is blocked while it travels.
-// - SeatUnlockRequest: a client whose pilot is out of the seat anyway asks the
-//   server to lift that block, only the server can.
+// - SeatUnlockRequest: a client whose pilot is out of the seat anyway, or whose F
+//   is still blocked after the server lifted the lock, asks the server to lift
+//   that block, only the server can.
 // - Command: an admin's /tradelanes chat command, run on the server.
 // - Detonate: a client ran a warhead's Detonate, the server drops the ship out
 //   of its lane first if it is in one (DropOut.cs).
@@ -107,6 +108,10 @@ namespace Psycho.TradeLanes
         static int LoggedLanes = -1, LoggedRings = -1;
 
         const string UseControl = "USE";
+        static readonly MyStringId UseControlId = MyStringId.GetOrCompute(UseControl);
+
+        // Client: when it last asked the server to lift a block the server had already lifted
+        static int UnlockAskedAt = -60;
 
         static readonly Dictionary<long, int> StatusSentAt = new Dictionary<long, int>();
         static readonly List<IMyPlayer> Players = new List<IMyPlayer>();
@@ -174,6 +179,8 @@ namespace Psycho.TradeLanes
 
             if (IsServer)
                 return;
+
+            CheckBlockedUse();
 
             if (Array.IndexOf(LaneRequestFrames, Frame) >= 0
                 || Frame > LaneRequestFrames[LaneRequestFrames.Length - 1] && Frame % LaneRefreshFrames == 0)
@@ -354,6 +361,16 @@ namespace Psycho.TradeLanes
             }
         }
 
+        // Server: whether the player sits on a ship that is in a lane now
+        static bool InTransit(long identity)
+        {
+            Players.Clear();
+            MyAPIGateway.Players.GetPlayers(Players, player => player.IdentityId == identity);
+            var seat = Players.Count > 0 ? Players[0].Character?.Parent as IMyCubeBlock : null;
+            Players.Clear();
+            return seat?.CubeGrid?.GameLogic?.GetAs<CustomGridLogic>()?.IsInTransit == true;
+        }
+
         static bool IsAboard(IMyPlayer player, IMyCubeGrid grid)
         {
             var controlled = player.Controller?.ControlledEntity?.Entity as IMyCubeBlock;
@@ -448,12 +465,50 @@ namespace Psycho.TradeLanes
                     true
                 );
             else
-                MyAPIGateway.Multiplayer.SendMessageToServer(
-                    Channel,
-                    MyAPIGateway.Utilities.SerializeToBinary(
-                        new TradeLaneMessage { Kind = MessageKind.SeatUnlockRequest }
-                    )
-                );
+                RequestSeatUnlock();
+        }
+
+        // The server lifts the block with a game event of its own, separate from the
+        // SeatLock message. On a cluster that event can be lost when the trip ends right
+        // after the gateway moved the client to another node: the client got SeatLock off,
+        // but F stayed blocked for the rest of the session (SE-2545). So when F is pressed
+        // in a seat, the game ignores it as blocked and the server said the seat is free,
+        // ask the server again. The next F press works.
+        static void CheckBlockedUse()
+        {
+            if (SeatLocked || Frame - UnlockAskedAt < 60)
+                return;
+
+            var player = MyAPIGateway.Session.Player;
+            if (!(player?.Character?.Parent is IMyCockpit))
+                return;
+
+            if (MyAPIGateway.Gui.IsCursorVisible || MyAPIGateway.Gui.ChatEntryVisible)
+                return;
+
+            var use = MyAPIGateway.Input.GetGameControl(UseControlId);
+            if (
+                use == null
+                || !use.IsNewPressed()
+                || MyAPIGateway.Input.IsNewGameControlPressed(UseControlId)
+            )
+                return;
+
+            UnlockAskedAt = Frame;
+            MyLog.Default.WriteLine(
+                "TradeLanes: F is blocked after the server lifted the seat lock, asking the server to lift the seat lock again"
+            );
+            RequestSeatUnlock();
+        }
+
+        static void RequestSeatUnlock()
+        {
+            MyAPIGateway.Multiplayer.SendMessageToServer(
+                Channel,
+                MyAPIGateway.Utilities.SerializeToBinary(
+                    new TradeLaneMessage { Kind = MessageKind.SeatUnlockRequest }
+                )
+            );
         }
 
         static void ShowLocal(string text, int ms, string sender)
@@ -514,16 +569,26 @@ namespace Psycho.TradeLanes
 
                 if (message.Kind == MessageKind.SeatUnlockRequest)
                 {
+                    if (!IsServer)
+                        return;
                     var identity = MyAPIGateway.Players.TryGetIdentityId(sender);
+                    if (identity == 0)
+                        return;
+                    if (InTransit(identity))
+                    {
+                        MyLog.Default.WriteLine(
+                            $"TradeLanes: seat lock stays on for {identity}, its ship is in a lane"
+                        );
+                        return;
+                    }
                     MyLog.Default.WriteLine(
                         $"TradeLanes: seat lock off for {identity}, asked by the client"
                     );
-                    if (IsServer && identity != 0)
-                        MyVisualScriptLogicProvider.SetPlayerInputBlacklistState(
-                            UseControl,
-                            identity,
-                            true
-                        );
+                    MyVisualScriptLogicProvider.SetPlayerInputBlacklistState(
+                        UseControl,
+                        identity,
+                        true
+                    );
                     return;
                 }
 
