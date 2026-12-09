@@ -465,12 +465,7 @@ namespace Psycho.TradeLanes
                     true
                 );
             else
-                MyAPIGateway.Multiplayer.SendMessageToServer(
-                    Channel,
-                    MyAPIGateway.Utilities.SerializeToBinary(
-                        new TradeLaneMessage { Kind = MessageKind.SeatUnlockRequest }
-                    )
-                );
+                RequestSeatUnlock();
         }
 
         // The server lifts the block with a game event of its own, separate from the
@@ -492,11 +487,22 @@ namespace Psycho.TradeLanes
                 return;
 
             var use = MyAPIGateway.Input.GetGameControl(UseControlId);
-            if (use == null || !use.IsNewPressed() || MyAPIGateway.Input.IsNewGameControlPressed(UseControlId))
+            if (
+                use == null
+                || !use.IsNewPressed()
+                || MyAPIGateway.Input.IsNewGameControlPressed(UseControlId)
+            )
                 return;
 
             UnlockAskedAt = Frame;
-            MyLog.Default.WriteLine("TradeLanes: F is blocked out of a lane, asking the server to lift the seat lock");
+            MyLog.Default.WriteLine(
+                "TradeLanes: F is blocked after the server lifted the seat lock, asking the server to lift the seat lock again"
+            );
+            RequestSeatUnlock();
+        }
+
+        static void RequestSeatUnlock()
+        {
             MyAPIGateway.Multiplayer.SendMessageToServer(
                 Channel,
                 MyAPIGateway.Utilities.SerializeToBinary(
