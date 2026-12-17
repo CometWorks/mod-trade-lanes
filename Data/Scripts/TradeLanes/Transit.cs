@@ -90,6 +90,33 @@ namespace Psycho.TradeLanes
 
         public bool IsInTransit => Transit != null;
 
+        static readonly List<IMyCubeGrid> GroupScratch = new List<IMyCubeGrid>();
+
+        // The grids locked or built onto this one by landing gear, magnetic plate,
+        // connector, rotor, hinge or piston (its Physical group), itself included.
+        // They are one ship: whichever of them carries the trip moves them all.
+        public static void GetShipGrids(IMyCubeGrid grid, List<IMyCubeGrid> grids)
+        {
+            grids.Clear();
+            MyAPIGateway.GridGroups.GetGridGroup(GridLinkTypeEnum.Physical, grid)?.GetGrids(grids);
+            if (grids.Count == 0)
+                grids.Add(grid);
+        }
+
+        // Server: whether the ship this grid belongs to is in a lane
+        public static bool IsShipInTransit(IMyCubeGrid grid)
+        {
+            GetShipGrids(grid, GroupScratch);
+            foreach (var member in GroupScratch)
+                if (member.GameLogic?.GetAs<CustomGridLogic>()?.IsInTransit == true)
+                {
+                    GroupScratch.Clear();
+                    return true;
+                }
+            GroupScratch.Clear();
+            return false;
+        }
+
         // Server: the ship leaves the dock into the lane
         public void EnterLane(MatrixD exit, MyOrientedBoundingBoxD arrivalBox, float speed)
         {

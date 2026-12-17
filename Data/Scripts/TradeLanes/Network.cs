@@ -249,8 +249,8 @@ namespace Psycho.TradeLanes
         }
 
         // Shows a HUD notification, or a chat line when sender is given, to the
-        // players aboard the grid. A 16 ms notification is a status line the caller
-        // repeats every frame.
+        // players aboard any grid of the grid's ship. A 16 ms notification is a
+        // status line the caller repeats every frame.
         public static void Notify(
             IMyCubeGrid grid,
             string text,
@@ -282,8 +282,12 @@ namespace Psycho.TradeLanes
                     StatusSentAt[grid.EntityId] = Frame;
             }
 
+            CustomGridLogic.GetShipGrids(grid, ShipGrids);
             Players.Clear();
-            MyAPIGateway.Players.GetPlayers(Players, player => IsAboard(player, grid));
+            MyAPIGateway.Players.GetPlayers(
+                Players,
+                player => ShipGrids.Exists(g => IsAboard(player, g))
+            );
             foreach (var player in Players)
             {
                 if (player == MyAPIGateway.Session.Player)
@@ -308,16 +312,25 @@ namespace Psycho.TradeLanes
                 );
             }
             Players.Clear();
+            ShipGrids.Clear();
         }
 
-        // Keeps the players seated on the grid in their seats: their USE control (F)
-        // is blocked until the grid leaves the lane. Returns their identities, the
-        // ship keeps them with its trip. Players who come aboard later are not locked.
+        static readonly List<IMyCubeGrid> ShipGrids = new List<IMyCubeGrid>();
+
+        // Keeps the players seated on any grid of the ship in their seats: their USE
+        // control (F) is blocked until the ship leaves the lane. Returns their
+        // identities, the ship keeps them with its trip. Players who come aboard
+        // later are not locked.
         public static List<long> LockSeats(IMyCubeGrid grid)
         {
             var identities = new List<long>();
+            var grids = new List<IMyCubeGrid>();
+            CustomGridLogic.GetShipGrids(grid, grids);
             Players.Clear();
-            MyAPIGateway.Players.GetPlayers(Players, player => IsSeated(player, grid));
+            MyAPIGateway.Players.GetPlayers(
+                Players,
+                player => grids.Exists(g => IsSeated(player, g))
+            );
             foreach (var player in Players)
                 identities.Add(player.IdentityId);
             Players.Clear();
@@ -368,7 +381,7 @@ namespace Psycho.TradeLanes
             MyAPIGateway.Players.GetPlayers(Players, player => player.IdentityId == identity);
             var seat = Players.Count > 0 ? Players[0].Character?.Parent as IMyCubeBlock : null;
             Players.Clear();
-            return seat?.CubeGrid?.GameLogic?.GetAs<CustomGridLogic>()?.IsInTransit == true;
+            return seat?.CubeGrid != null && CustomGridLogic.IsShipInTransit(seat.CubeGrid);
         }
 
         static bool IsAboard(IMyPlayer player, IMyCubeGrid grid)

@@ -2597,9 +2597,10 @@ namespace Psycho.TradeLanes
                 //var gridDockingFrame = LaneDataDict[gate].GridDockFrame;
                 //var gridPrepFrame = LaneDataDict[gate].GridPrepFrame;
 
-                // Gone, or another lane launched it: docking it on would drag it
+                // Gone, or its ship is in a lane (another lane launched it, or a grid
+                // locked to it carries a trip): docking it on would drag the ship
                 // back here and pin it short of that lane's exit
-                if (grid.MarkedForClose || grid.GameLogic.GetAs<CustomGridLogic>()?.IsInTransit == true)
+                if (grid.MarkedForClose || CustomGridLogic.IsShipInTransit(grid))
                 {
                     LaneDataDict[gate].GridInWaitingLine = null;
                     LaneDataDict[gate].GridMergeStage = 0;
@@ -2712,7 +2713,7 @@ namespace Psycho.TradeLanes
                         case 3:
                             //return;
                             var gridLogic = grid.GameLogic.GetAs<CustomGridLogic>();
-                            if (gridLogic == null || gridLogic.IsInTransit)
+                            if (gridLogic == null || CustomGridLogic.IsShipInTransit(grid))
                                 break;
 
                             // The ship takes the trip from here
@@ -2837,7 +2838,9 @@ namespace Psycho.TradeLanes
                         //return;
                     }
 
-                    if (grid.GameLogic.GetAs<CustomGridLogic>()?.IsInTransit == true)
+                    // A grid locked to a ship in a lane is not a ship asking to dock:
+                    // easing it into the dock would hold the whole ship back
+                    if (CustomGridLogic.IsShipInTransit(grid))
                         return;
 
                     // Lane ends close together: the first computer docks it
@@ -4169,18 +4172,24 @@ namespace Psycho.TradeLanes
                 || (StandInFrame + index) % StandInDetectFrames == 0;
         }
 
-        // Server: true if a lane computer, or a node's stand-in, has this grid in its waiting line
+        // Server: true if a lane computer, or a node's stand-in, has this grid or another
+        // grid of its ship in its waiting line
         static bool IsDockingAnywhere(MyCubeGrid grid)
         {
-            foreach (var block in TradeLanes)
+            var grids = new List<IMyCubeGrid>();
+            CustomGridLogic.GetShipGrids(grid, grids);
+            foreach (MyCubeGrid member in grids)
             {
-                var logic = block.GameLogic?.GetAs<TradeLaneComputerBlockLogic>();
-                if (logic != null && logic.IsDocking(grid))
-                    return true;
+                foreach (var block in TradeLanes)
+                {
+                    var logic = block.GameLogic?.GetAs<TradeLaneComputerBlockLogic>();
+                    if (logic != null && logic.IsDocking(member))
+                        return true;
+                }
+                foreach (var lane in LaneRegistry.StandIns)
+                    if (lane.IsDocking(member))
+                        return true;
             }
-            foreach (var lane in LaneRegistry.StandIns)
-                if (lane.IsDocking(grid))
-                    return true;
             return false;
         }
 
@@ -4209,7 +4218,7 @@ namespace Psycho.TradeLanes
                 //if (grid != null && !grid.DampenersEnabled && CheckController(grid))
                 if (grid != null && !grid.DampenersEnabled && HasValidController(grid))
                 {
-                    if (ignoreList.Contains(grid))
+                    if (ignoreList.Contains(grid) || CustomGridLogic.IsShipInTransit(grid))
                         continue;
 
                     //grid.Physics.LinearVelocity = Vector3.Zero;
