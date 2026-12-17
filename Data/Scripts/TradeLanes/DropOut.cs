@@ -191,12 +191,7 @@ namespace Psycho.TradeLanes
         // in a lane. Returns false when a grid left the group, that is a disconnect.
         bool WatchGroup()
         {
-            GroupGrids.Clear();
-            MyAPIGateway
-                .GridGroups.GetGridGroup(GridLinkTypeEnum.Physical, Grid)
-                ?.GetGrids(GroupGrids);
-            if (GroupGrids.Count == 0)
-                GroupGrids.Add(Grid);
+            GetShipGrids(Grid, GroupGrids);
 
             // Grids join as their mechanical links form after a load, that is fine
             foreach (var grid in GroupGrids)

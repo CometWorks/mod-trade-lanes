@@ -2597,7 +2597,8 @@ namespace Psycho.TradeLanes
                 //var gridDockingFrame = LaneDataDict[gate].GridDockFrame;
                 //var gridPrepFrame = LaneDataDict[gate].GridPrepFrame;
 
-                // Gone, or another lane launched it: docking it on would drag it
+                // Gone, or its ship is in a lane (another lane launched it, or a grid
+                // locked to it carries a trip): docking it on would drag the ship
                 // back here and pin it short of that lane's exit
                 if (grid.MarkedForClose || CustomGridLogic.IsShipInTransit(grid))
                 {

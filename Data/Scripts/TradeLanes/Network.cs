@@ -249,8 +249,8 @@ namespace Psycho.TradeLanes
         }
 
         // Shows a HUD notification, or a chat line when sender is given, to the
-        // players aboard the grid's ship, on any of its grids. A 16 ms notification is a status line the caller
-        // repeats every frame.
+        // players aboard any grid of the grid's ship. A 16 ms notification is a
+        // status line the caller repeats every frame.
         public static void Notify(
             IMyCubeGrid grid,
             string text,
