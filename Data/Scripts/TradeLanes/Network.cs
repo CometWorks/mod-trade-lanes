@@ -249,7 +249,7 @@ namespace Psycho.TradeLanes
         }
 
         // Shows a HUD notification, or a chat line when sender is given, to the
-        // players aboard the grid. A 16 ms notification is a status line the caller
+        // players aboard the grid's ship, on any of its grids. A 16 ms notification is a status line the caller
         // repeats every frame.
         public static void Notify(
             IMyCubeGrid grid,
@@ -282,8 +282,12 @@ namespace Psycho.TradeLanes
                     StatusSentAt[grid.EntityId] = Frame;
             }
 
+            CustomGridLogic.GetShipGrids(grid, ShipGrids);
             Players.Clear();
-            MyAPIGateway.Players.GetPlayers(Players, player => IsAboard(player, grid));
+            MyAPIGateway.Players.GetPlayers(
+                Players,
+                player => ShipGrids.Exists(g => IsAboard(player, g))
+            );
             foreach (var player in Players)
             {
                 if (player == MyAPIGateway.Session.Player)
@@ -308,11 +312,15 @@ namespace Psycho.TradeLanes
                 );
             }
             Players.Clear();
+            ShipGrids.Clear();
         }
+
+        static readonly List<IMyCubeGrid> ShipGrids = new List<IMyCubeGrid>();
 
         // Keeps the players seated on any grid of the ship in their seats: their USE
         // control (F) is blocked until the ship leaves the lane. Returns their
-        // identities, the ship keeps them with its trip. Players who come aboard later are not locked.
+        // identities, the ship keeps them with its trip. Players who come aboard
+        // later are not locked.
         public static List<long> LockSeats(IMyCubeGrid grid)
         {
             var identities = new List<long>();
