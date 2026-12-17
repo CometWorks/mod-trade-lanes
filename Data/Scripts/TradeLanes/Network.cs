@@ -310,14 +310,19 @@ namespace Psycho.TradeLanes
             Players.Clear();
         }
 
-        // Keeps the players seated on the grid in their seats: their USE control (F)
-        // is blocked until the grid leaves the lane. Returns their identities, the
-        // ship keeps them with its trip. Players who come aboard later are not locked.
+        // Keeps the players seated on any grid of the ship in their seats: their USE
+        // control (F) is blocked until the ship leaves the lane. Returns their
+        // identities, the ship keeps them with its trip. Players who come aboard later are not locked.
         public static List<long> LockSeats(IMyCubeGrid grid)
         {
             var identities = new List<long>();
+            var grids = new List<IMyCubeGrid>();
+            CustomGridLogic.GetShipGrids(grid, grids);
             Players.Clear();
-            MyAPIGateway.Players.GetPlayers(Players, player => IsSeated(player, grid));
+            MyAPIGateway.Players.GetPlayers(
+                Players,
+                player => grids.Exists(g => IsSeated(player, g))
+            );
             foreach (var player in Players)
                 identities.Add(player.IdentityId);
             Players.Clear();
@@ -368,7 +373,7 @@ namespace Psycho.TradeLanes
             MyAPIGateway.Players.GetPlayers(Players, player => player.IdentityId == identity);
             var seat = Players.Count > 0 ? Players[0].Character?.Parent as IMyCubeBlock : null;
             Players.Clear();
-            return seat?.CubeGrid?.GameLogic?.GetAs<CustomGridLogic>()?.IsInTransit == true;
+            return seat?.CubeGrid != null && CustomGridLogic.IsShipInTransit(seat.CubeGrid);
         }
 
         static bool IsAboard(IMyPlayer player, IMyCubeGrid grid)
