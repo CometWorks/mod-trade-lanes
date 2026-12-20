@@ -4201,19 +4201,75 @@ namespace Psycho.TradeLanes
             return false;
         }
 
+        // Docking detection asks the pruning tree for the grids in a ring's box, and a node's
+        // stand-ins have a couple of hundred rings (SE-2913). Only a grid with its dampeners
+        // off can dock, and there are usually none near a ring, so the grids with dampeners
+        // off are collected once a frame, and a ring's query runs only if one may be in it.
+        static readonly List<BoundingSphereD> DampenersOffGrids = new List<BoundingSphereD>();
+        static readonly HashSet<IMyEntity> NoEntities = new HashSet<IMyEntity>();
+        static readonly Func<IMyEntity, bool> CollectDampenersOffGrid = AddDampenersOffGrid;
+        static readonly List<MyEntity> TriggerBoxEntities = new List<MyEntity>();
+        static int DampenersOffGridsFrame = -1;
+
+        // The pruning tree keeps a grid in a box that may be larger than and behind the grid:
+        // MyGamePruningStructure.GetEntityAABB adds 5 frames of velocity, capped at 10 km/s,
+        // the tree adds 3 m on each side and moves the box only once the grid leaves it, and
+        // the move waits for the tree's next update. These bound how far that box can reach.
+        const double PruningVelocityReach = 10000.0 * 5 / 60;
+        const double PruningMargin = 3;
+        const double PruningLagFrames = 10;
+
+        static bool AddDampenersOffGrid(IMyEntity entity)
+        {
+            var grid = entity as MyCubeGrid;
+            if (grid == null || grid.DampenersEnabled)
+                return false;
+
+            // The AABB of a rotated grid reaches up to sqrt(3) times its radius from its
+            // center, and the box also takes in the grid's origin plus its velocity
+            var volume = entity.WorldVolume;
+            double speed = entity.Physics != null ? entity.Physics.LinearVelocity.Length() : 0;
+            volume.Radius = 1.7321 * (volume.Radius + PruningMargin)
+                + Vector3D.Distance(entity.GetPosition(), volume.Center)
+                + PruningVelocityReach
+                + speed * PruningLagFrames / 60;
+            DampenersOffGrids.Add(volume);
+            return false;
+        }
+
+        static bool MayHoldDampenersOffGrid(ref MyOrientedBoundingBoxD box)
+        {
+            int frame = MyAPIGateway.Session.GameplayFrameCounter;
+            if (frame != DampenersOffGridsFrame)
+            {
+                DampenersOffGridsFrame = frame;
+                DampenersOffGrids.Clear();
+                MyAPIGateway.Entities.GetEntities(NoEntities, CollectDampenersOffGrid);
+            }
+
+            double boxRadius = box.HalfExtent.Length();
+            foreach (var grid in DampenersOffGrids)
+            {
+                double reach = grid.Radius + boxRadius;
+                if (Vector3D.DistanceSquared(grid.Center, box.Center) <= reach * reach)
+                    return true;
+            }
+            return false;
+        }
+
         private MyCubeGrid GetGridInTriggerBox(ref MyOrientedBoundingBoxD box, List<MyCubeGrid> ignoreList)
         {
-            List<MyEntity> intersectingEntities = new List<MyEntity>();
+            if (!MayHoldDampenersOffGrid(ref box))
+                return null;
 
-            MyGamePruningStructure.GetAllEntitiesInOBB(ref box, intersectingEntities);
+            // The query appends to the list
+            TriggerBoxEntities.Clear();
+            MyGamePruningStructure.GetAllEntitiesInOBB(ref box, TriggerBoxEntities);
 
-            //return intersectingEntities.OfType<MyCubeGrid>().FirstOrDefault();
-
-            var list = intersectingEntities.OfType<MyCubeGrid>();
-
-            foreach (var grid in list)
+            MyCubeGrid found = null;
+            foreach (var entity in TriggerBoxEntities)
             {
-                //var grid = entity as MyCubeGrid;
+                var grid = entity as MyCubeGrid;
 
                 //if (grid != null && !grid.DampenersEnabled && CheckController(grid))
                 if (grid != null && !grid.DampenersEnabled && HasValidController(grid))
@@ -4223,11 +4279,13 @@ namespace Psycho.TradeLanes
 
                     //grid.Physics.LinearVelocity = Vector3.Zero;
 
-                    return grid;
+                    found = grid;
+                    break;
                 }
             }
 
-            return null;
+            TriggerBoxEntities.Clear();
+            return found;
         }
 
         private MyCubeGrid GetGridInTriggerBox(ref MyOrientedBoundingBoxD box)
