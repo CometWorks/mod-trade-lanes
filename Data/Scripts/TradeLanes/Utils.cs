@@ -1,63 +1,62 @@
 ﻿using System;
-using System.IO;
-using Sandbox.Definitions;
-using Sandbox.ModAPI;
-using VRage.Game;
-
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
+using System.Runtime.Remoting.Messaging;
+using System.Security.Cryptography;
 using System.Text;
 using System.Threading.Tasks;
+using System.Xml.Serialization;
+using ObjectBuilders.SafeZone;
+using ParallelTasks;
+using ProtoBuf;
 using Sandbox.Common;
 using Sandbox.Common.ObjectBuilders;
 using Sandbox.Common.ObjectBuilders.Definitions;
+using Sandbox.Definitions;
+using Sandbox.Engine.Platform;
 using Sandbox.Game;
 using Sandbox.Game.Entities;
+using Sandbox.Game.Entities.Cube;
 using Sandbox.Game.EntityComponents;
 using Sandbox.Game.GameSystems;
-using Sandbox.ModAPI.Interfaces.Terminal;
-using SpaceEngineers.Game.ModAPI;
-using ProtoBuf;
-using VRage.Game.Components;
-using VRage.Game.Entity;
-using VRage.Game.ModAPI;
-using VRage.ModAPI;
-using VRage.ObjectBuilders;
-using VRage.Utils;
-using VRageMath;
-using static VRageRender.MyBillboard;
-using VRage.Game.Entity.UseObject;
-using VRage.Network;
+using Sandbox.Game.Lights;
 using Sandbox.Game.Localization;
 using Sandbox.Game.World;
-using VRage.Library.Utils;
+using Sandbox.Game.WorldEnvironment.ObjectBuilders;
+using Sandbox.ModAPI;
+using Sandbox.ModAPI.Interfaces.Terminal;
+using SpaceEngineers.Game.Entities.Blocks.SafeZone;
+using SpaceEngineers.Game.ModAPI;
+using VRage;
 //using static VRage.Audio.MyCueBank;
 using VRage.Audio;
-using VRage.Voxels;
-using static VRage.Game.MyObjectBuilder_BehaviorTreeDecoratorNode;
-
-using System.Xml.Serialization;
-using System.Runtime.Remoting.Messaging;
-using static VRage.Game.MyObjectBuilder_Checkpoint;
-using VRage.ObjectBuilders.Voxels;
-using System.Net;
-using System.Net.Sockets;
-using ParallelTasks;
-using static VRage.Game.MyObjectBuilder_CurveDefinition;
-using ObjectBuilders.SafeZone;
-using Sandbox.Game.WorldEnvironment.ObjectBuilders;
-using Sandbox.Engine.Platform;
-using Sandbox.Game.Lights;
-using VRageRender.Lights;
-using VRage;
+using VRage.Game;
+using VRage.Game.Components;
 using VRage.Game.Entities;
-using static VRage.Game.MyObjectBuilder_SessionComponentMission;
-using SpaceEngineers.Game.Entities.Blocks.SafeZone;
+using VRage.Game.Entity;
+using VRage.Game.Entity.UseObject;
+using VRage.Game.ModAPI;
 using VRage.Game.ObjectBuilders.Components;
-using Sandbox.Game.Entities.Cube;
-using System.Net.NetworkInformation;
-using System.Net.Http.Headers;
-using System.Security.Cryptography;
+using VRage.Library.Utils;
+using VRage.ModAPI;
+using VRage.Network;
+using VRage.ObjectBuilders;
+using VRage.ObjectBuilders.Voxels;
+using VRage.Utils;
+using VRage.Voxels;
+using VRageMath;
+using VRageRender.Lights;
+using static VRage.Game.MyObjectBuilder_BehaviorTreeDecoratorNode;
+using static VRage.Game.MyObjectBuilder_Checkpoint;
+using static VRage.Game.MyObjectBuilder_CurveDefinition;
+using static VRage.Game.MyObjectBuilder_SessionComponentMission;
+using static VRageRender.MyBillboard;
+
 //using Microsoft.Xml.Serialization.GeneratedAssembly;
 //using static System.Collections.Specialized.BitVector32;
 
@@ -147,11 +146,11 @@ namespace Psycho.Utils
         {
             var shipControllers = new List<IMyShipController>();
 
-            // Ensure the grid is valid  
+            // Ensure the grid is valid
             if (grid == null)
                 return shipControllers;
 
-            // Iterate through all blocks on the grid  
+            // Iterate through all blocks on the grid
             var fatBlocks = grid.GetFatBlocks<IMyCubeBlock>();
             foreach (var block in fatBlocks)
             {

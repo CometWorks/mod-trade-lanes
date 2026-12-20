@@ -105,7 +105,8 @@ namespace Psycho.TradeLanes
 
         // The client logs its lane and ring counts when they change, checked this often
         const int LaneLogFrames = 600;
-        static int LoggedLanes = -1, LoggedRings = -1;
+        static int LoggedLanes = -1,
+            LoggedRings = -1;
 
         const string UseControl = "USE";
         static readonly MyStringId UseControlId = MyStringId.GetOrCompute(UseControl);
@@ -182,8 +183,11 @@ namespace Psycho.TradeLanes
 
             CheckBlockedUse();
 
-            if (Array.IndexOf(LaneRequestFrames, Frame) >= 0
-                || Frame > LaneRequestFrames[LaneRequestFrames.Length - 1] && Frame % LaneRefreshFrames == 0)
+            if (
+                Array.IndexOf(LaneRequestFrames, Frame) >= 0
+                || Frame > LaneRequestFrames[LaneRequestFrames.Length - 1]
+                    && Frame % LaneRefreshFrames == 0
+            )
                 RequestLaneInfo(0);
 
             if (Frame % LaneLogFrames == 0)

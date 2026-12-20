@@ -1,66 +1,66 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
 using System.Linq;
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
+using System.Reflection;
+using System.Runtime.Remoting.Messaging;
+using System.Security.Cryptography;
 using System.Text;
 using System.Threading.Tasks;
+using System.Xml.Serialization;
+using ObjectBuilders.SafeZone;
+using ParallelTasks;
+using ProtoBuf;
 using Sandbox.Common;
 using Sandbox.Common.ObjectBuilders;
 using Sandbox.Common.ObjectBuilders.Definitions;
 using Sandbox.Definitions;
+using Sandbox.Engine.Physics;
+using Sandbox.Engine.Platform;
 using Sandbox.Game;
 using Sandbox.Game.Entities;
+using Sandbox.Game.Entities.Cube;
 using Sandbox.Game.EntityComponents;
 using Sandbox.Game.GameSystems;
-using Sandbox.ModAPI;
-using Sandbox.ModAPI.Interfaces.Terminal;
-using SpaceEngineers.Game.ModAPI;
-using ProtoBuf;
-using VRage.Game;
-using VRage.Game.Components;
-using VRage.Game.Entity;
-using VRage.Game.ModAPI;
-using VRage.ModAPI;
-using VRage.ObjectBuilders;
-using VRage.Utils;
-using VRageMath;
-using static VRageRender.MyBillboard;
-using VRage.Game.Entity.UseObject;
-using VRage.Network;
+using Sandbox.Game.Lights;
 using Sandbox.Game.Localization;
 using Sandbox.Game.World;
-using VRage.Library.Utils;
+using Sandbox.Game.WorldEnvironment.ObjectBuilders;
+using Sandbox.ModAPI;
+using Sandbox.ModAPI.Interfaces.Terminal;
+using SpaceEngineers.Game.Entities.Blocks.SafeZone;
+using SpaceEngineers.Game.ModAPI;
+using VRage;
 //using static VRage.Audio.MyCueBank;
 using VRage.Audio;
-using VRage.Voxels;
-using static VRage.Game.MyObjectBuilder_BehaviorTreeDecoratorNode;
-
-using System.IO;
-using System.Xml.Serialization;
-using System.Runtime.Remoting.Messaging;
-using static VRage.Game.MyObjectBuilder_Checkpoint;
-using VRage.ObjectBuilders.Voxels;
-using System.Net;
-using System.Net.Sockets;
-using ParallelTasks;
-using static VRage.Game.MyObjectBuilder_CurveDefinition;
-using ObjectBuilders.SafeZone;
-using Sandbox.Game.WorldEnvironment.ObjectBuilders;
-using Sandbox.Engine.Platform;
-using Sandbox.Game.Lights;
-using VRageRender.Lights;
-using VRage;
+using VRage.Game;
+using VRage.Game.Components;
 using VRage.Game.Entities;
-using static VRage.Game.MyObjectBuilder_SessionComponentMission;
-using SpaceEngineers.Game.Entities.Blocks.SafeZone;
+using VRage.Game.Entity;
+using VRage.Game.Entity.UseObject;
+using VRage.Game.ModAPI;
 using VRage.Game.ObjectBuilders.Components;
-using Sandbox.Game.Entities.Cube;
-using System.Net.NetworkInformation;
-using System.Net.Http.Headers;
-using System.Security.Cryptography;
 using VRage.Game.Utils;
-using System.Reflection;
-using Sandbox.Engine.Physics;
-using System.Globalization;
+using VRage.Library.Utils;
+using VRage.ModAPI;
+using VRage.Network;
+using VRage.ObjectBuilders;
+using VRage.ObjectBuilders.Voxels;
+using VRage.Utils;
+using VRage.Voxels;
+using VRageMath;
+using VRageRender.Lights;
+using static VRage.Game.MyObjectBuilder_BehaviorTreeDecoratorNode;
+using static VRage.Game.MyObjectBuilder_Checkpoint;
+using static VRage.Game.MyObjectBuilder_CurveDefinition;
+using static VRage.Game.MyObjectBuilder_SessionComponentMission;
+using static VRageRender.MyBillboard;
+
 //using static VRageRender.Utils.MyWingedEdgeMesh;
 //using Microsoft.Xml.Serialization.GeneratedAssembly;
 //using static System.Collections.Specialized.BitVector32;
@@ -133,7 +133,7 @@ namespace Psycho.TradeLanes
         // 25000f
         // Lanes used to cross at half the configured speed, 100000 gave about 50 km/s
         const float DefaultSuperluminalSpeed = 50000f;
-        float SuperluminalSpeed = DefaultSuperluminalSpeed;   // 1000
+        float SuperluminalSpeed = DefaultSuperluminalSpeed; // 1000
 
         string TradeLaneRingIntervalKeyword = "RingInterval";
         const float DefaultRingInterval = 10000f; // m
@@ -155,6 +155,7 @@ namespace Psycho.TradeLanes
         // VARIABLES
         #region VARS
         public static HashSet<IMyTerminalBlock> TradeLanes = new HashSet<IMyTerminalBlock>();
+
         //public static Dictionary<IMyTerminalBlock, IMyTerminalBlock> TradeLanesPairs = new Dictionary<IMyTerminalBlock, IMyTerminalBlock>();
         //public static Dictionary<long, Dictionary<IMyTerminalBlock, IMyTerminalBlock>> TradeLanesChains = new Dictionary<long, Dictionary<IMyTerminalBlock, IMyTerminalBlock>>();
         public static long chainID1 = 0;
@@ -188,6 +189,7 @@ namespace Psycho.TradeLanes
             public SerializableVector3D GridPosition;
             public SerializableVector3D Up;
             public bool InheritRotation;
+
             // The partner's block id, 0 in targets stored before the lane registry
             public long PartnerId;
         }
@@ -224,16 +226,17 @@ namespace Psycho.TradeLanes
 
         public string Location = "Uncharted";
 
-        string TradeLane_DummyName =        "lane_1";
+        string TradeLane_DummyName = "lane_1";
         string TradeLane_Detect_DummyName = "lane_detect_1";
-        string TradeLane_Prep_DummyName =   "lane_prep_1";
-        string TradeLane_Dock_DummyName =   "lane_dock_1";
+        string TradeLane_Prep_DummyName = "lane_prep_1";
+        string TradeLane_Dock_DummyName = "lane_dock_1";
 
-        string TradeLane_Model =                "\\Models\\Psycho\\Large\\Trade_Lane.mwm";
-        string TradeLane_Arrow_Model =          "\\Models\\Psycho\\Large\\Trade_Lane_Arrow.mwm";
-        string TradeLane_Lights_Front_Model =   "\\Models\\Psycho\\Large\\Trade_Lane_Lights_Front.mwm";
-        string TradeLane_Lights_Back_Model =    "\\Models\\Psycho\\Large\\Trade_Lane_Lights_Back.mwm";
-        string TradeLane_Ring_Model =           "\\Models\\Psycho\\Large\\Trade_Lane_Ring.mwm";
+        string TradeLane_Model = "\\Models\\Psycho\\Large\\Trade_Lane.mwm";
+        string TradeLane_Arrow_Model = "\\Models\\Psycho\\Large\\Trade_Lane_Arrow.mwm";
+        string TradeLane_Lights_Front_Model =
+            "\\Models\\Psycho\\Large\\Trade_Lane_Lights_Front.mwm";
+        string TradeLane_Lights_Back_Model = "\\Models\\Psycho\\Large\\Trade_Lane_Lights_Back.mwm";
+        string TradeLane_Ring_Model = "\\Models\\Psycho\\Large\\Trade_Lane_Ring.mwm";
 
         string LightDummyName = "ring_light";
 
@@ -295,14 +298,17 @@ namespace Psycho.TradeLanes
                     return true;
             return false;
         }
+
         List<MyEntity> LaneGatesParts2 = new List<MyEntity>();
         List<MyEntity> LaneGatesParts3 = new List<MyEntity>();
+
         //HashSet<Vector3D> LaneGatePoints = new HashSet<Vector3D>();
         List<Vector3D> LaneGatePoints = new List<Vector3D>();
         List<MyEntity> LaneGates2 = new List<MyEntity>();
         List<Vector3D> LaneGatesLocations2 = new List<Vector3D>();
 
-        Dictionary<MyEntity, MyEntity3DSoundEmitter> LaneRingSounds = new Dictionary<MyEntity, MyEntity3DSoundEmitter>();
+        Dictionary<MyEntity, MyEntity3DSoundEmitter> LaneRingSounds =
+            new Dictionary<MyEntity, MyEntity3DSoundEmitter>();
 
         MyEntity newLane1;
         MyEntity newLane2;
@@ -323,7 +329,7 @@ namespace Psycho.TradeLanes
         public static List<MyCubeGrid> GridIgnore = new List<MyCubeGrid>();
 
         //float DisengageDistance = 125f;     // 25
-        float DisengageDistance = 0.01f;     // 25
+        float DisengageDistance = 0.01f; // 25
         float DisengageVelocityMult = 0.5f; // 0.2
 
         /*
@@ -405,10 +411,14 @@ namespace Psycho.TradeLanes
         public MyParticleEffect RingParticles = null;
 
         //List<MyParticleEffect> GateParticles = new List<MyParticleEffect>();
-        Dictionary<MyEntity, MyParticleEffect> GateParticles = new Dictionary<MyEntity, MyParticleEffect>();
-        Dictionary<MyEntity, MyEntity3DSoundEmitter> GateSounds = new Dictionary<MyEntity, MyEntity3DSoundEmitter>();
-        Dictionary<MyEntity, MyParticleEffect> GateActivationParticles = new Dictionary<MyEntity, MyParticleEffect>();
-        Dictionary<MyCubeGrid, MyParticleEffect> GateDisengageParticles = new Dictionary<MyCubeGrid, MyParticleEffect>();
+        Dictionary<MyEntity, MyParticleEffect> GateParticles =
+            new Dictionary<MyEntity, MyParticleEffect>();
+        Dictionary<MyEntity, MyEntity3DSoundEmitter> GateSounds =
+            new Dictionary<MyEntity, MyEntity3DSoundEmitter>();
+        Dictionary<MyEntity, MyParticleEffect> GateActivationParticles =
+            new Dictionary<MyEntity, MyParticleEffect>();
+        Dictionary<MyCubeGrid, MyParticleEffect> GateDisengageParticles =
+            new Dictionary<MyCubeGrid, MyParticleEffect>();
 
         //public static List<long> LinkId = new List<long>();
 
@@ -417,6 +427,7 @@ namespace Psycho.TradeLanes
         //private Dictionary<string, MyLight> lights = new Dictionary<string, MyLight>();
         private List<MyLight> Lights = new List<MyLight>();
         private bool LightState = false;
+
         //void CreateLight(IMyEntity entity, string dummyName, Matrix dummyMatrix)
 
         float rotationSpeed = 3f;
@@ -468,7 +479,8 @@ namespace Psycho.TradeLanes
         public override void MarkForClose()
         {
             // The grid sets IsBeingRemoved only while it removes the block itself
-            RemovedFromGrid = (Entity as MyCubeBlock)?.IsBeingRemoved == true && !MyEntities.IsClosingAll;
+            RemovedFromGrid =
+                (Entity as MyCubeBlock)?.IsBeingRemoved == true && !MyEntities.IsClosingAll;
             base.MarkForClose();
         }
 
@@ -506,7 +518,9 @@ namespace Psycho.TradeLanes
                 {
                     var globalLaneIdent = $"Trade Lane Network\nID:{LaneGridId}";
                     // Check if a GPS marker with the same name already exists
-                    var existingGps = MyAPIGateway.Session.GPS.GetGpsList(MyAPIGateway.Session.Player.IdentityId).FirstOrDefault(gps => gps.Description.Contains(globalLaneIdent));
+                    var existingGps = MyAPIGateway
+                        .Session.GPS.GetGpsList(MyAPIGateway.Session.Player.IdentityId)
+                        .FirstOrDefault(gps => gps.Description.Contains(globalLaneIdent));
                     if (existingGps != null)
                         MyAPIGateway.Session.GPS.RemoveLocalGps(existingGps);
                 }
@@ -514,7 +528,9 @@ namespace Psycho.TradeLanes
                 {
                     var localLaneIdent = $"Trade Lane Information\nID:{LaneGridId}";
                     // Check if a GPS marker with the same name already exists
-                    var existingGps = MyAPIGateway.Session.GPS.GetGpsList(MyAPIGateway.Session.Player.IdentityId).FirstOrDefault(gps => gps.Description.Contains(localLaneIdent));
+                    var existingGps = MyAPIGateway
+                        .Session.GPS.GetGpsList(MyAPIGateway.Session.Player.IdentityId)
+                        .FirstOrDefault(gps => gps.Description.Contains(localLaneIdent));
                     if (existingGps != null)
                         MyAPIGateway.Session.GPS.RemoveLocalGps(existingGps);
                 }
@@ -650,7 +666,9 @@ namespace Psycho.TradeLanes
             //MyAPIGateway.Utilities.ShowMessage("TL", $"Check 1");
 
             //MyAPIGateway.Utilities.ShowMessage("TradeLaneComputer", "Load Defs");
-            var blockDefinition = MyDefinitionManager.Static.GetCubeBlockDefinition(Block.BlockDefinition);
+            var blockDefinition = MyDefinitionManager.Static.GetCubeBlockDefinition(
+                Block.BlockDefinition
+            );
 
             if (blockDefinition != null)
             {
@@ -671,7 +689,6 @@ namespace Psycho.TradeLanes
                 TradeLane_Ring_Model = modpath + TradeLane_Ring_Model;
                 //MyAPIGateway.Utilities.ShowMessage("TradeLaneComputer", "Models set:\n" + TradeLane_Model);
             }
-
 
             /*
             Lane1 = CreateEntity(TradeLane_Model);
@@ -744,7 +761,10 @@ namespace Psycho.TradeLanes
                 else
                 {
                     var count = 0;
-                    int.TryParse(Block.CustomName.Substring(Block.CustomName.LastIndexOf(':') + 1), out count);
+                    int.TryParse(
+                        Block.CustomName.Substring(Block.CustomName.LastIndexOf(':') + 1),
+                        out count
+                    );
                     if (count > chainID1)
                     {
                         chainID1 = count;
@@ -883,7 +903,6 @@ namespace Psycho.TradeLanes
                         Block.Render.Visible = false;
                         //Block.Physics.Enabled = false;
                         //Block.Physics.Deactivate();
-
                     }
                     if (Block.CubeGrid.Physics.Enabled)
                     {
@@ -987,7 +1006,14 @@ namespace Psycho.TradeLanes
                 //MyAPIGateway.Utilities.ShowMessage("tlid data", tlid);
 
                 var laneId = 0;
-                if (!Block.CustomName.ToLower().Contains("tradelanecomputer:") && !int.TryParse(Block.CustomName.Substring(Block.CustomName.LastIndexOf(':') + 1), out laneId) && string.IsNullOrEmpty(tlid))
+                if (
+                    !Block.CustomName.ToLower().Contains("tradelanecomputer:")
+                    && !int.TryParse(
+                        Block.CustomName.Substring(Block.CustomName.LastIndexOf(':') + 1),
+                        out laneId
+                    )
+                    && string.IsNullOrEmpty(tlid)
+                )
                     return;
 
                 if (!TradeLaneNetwork.IsServer)
@@ -1015,7 +1041,10 @@ namespace Psycho.TradeLanes
                             continue;
                         }
 
-                        if (block.CustomName.ToLower().Contains("tradelanecomputer:" + laneId) || block.CustomData.ToLower().Contains(tlid.ToLower()))
+                        if (
+                            block.CustomName.ToLower().Contains("tradelanecomputer:" + laneId)
+                            || block.CustomData.ToLower().Contains(tlid.ToLower())
+                        )
                         {
                             TargetBlock = block;
                             InhertiRotation = rotationSource;
@@ -1028,7 +1057,11 @@ namespace Psycho.TradeLanes
                 /*
                 */
 
-                if (TargetBlock != null && TargetBlock.CustomName != Block.CustomName && TargetBlock.CustomData.ToLower().Contains(tlid.ToLower()))
+                if (
+                    TargetBlock != null
+                    && TargetBlock.CustomName != Block.CustomName
+                    && TargetBlock.CustomData.ToLower().Contains(tlid.ToLower())
+                )
                 {
                     if (TradeLaneNetwork.IsServer)
                         ReportToRegistry();
@@ -1044,7 +1077,13 @@ namespace Psycho.TradeLanes
                     //    return;
                     //RotateGridTowardsTarget(Block, TargetBlock, InhertiRotation);
                     //RotateGridTowardsTargetByBlockOrientationRefence(Block, TargetBlock, InhertiRotation);
-                    RotateGridTowardsTargetByBlockOrientationRefence(Block, TargetPosition, TargetGridPosition, TargetUp, InhertiRotation);
+                    RotateGridTowardsTargetByBlockOrientationRefence(
+                        Block,
+                        TargetPosition,
+                        TargetGridPosition,
+                        TargetUp,
+                        InhertiRotation
+                    );
                 }
 
                 if (TradeLaneNetwork.IsServer)
@@ -1151,7 +1190,7 @@ namespace Psycho.TradeLanes
                     DoOnce = false;
                     return;
                 }
-                
+
                 // A client's rings are drawn by the lane's stand-in, see TradeLaneNetwork
                 if (!TradeLaneNetwork.IsServer)
                     return;
@@ -1174,33 +1213,33 @@ namespace Psycho.TradeLanes
                     {
                         //AddPointsBetweenGates(Block, TargetBlock, 1500);
 
-                                /*
-                        if (LaneGatePoints.Count > 0)
+                        /*
+                if (LaneGatePoints.Count > 0)
+                {
+                    if (LaneGates1.Count < LaneGatePoints.Count)
+                    {
+                        foreach (var loc in LaneGatePoints)
                         {
-                            if (LaneGates1.Count < LaneGatePoints.Count)
+                            var ent = CreateEntity(TradeLane_Model);
+                            if (ent != null)
                             {
-                                foreach (var loc in LaneGatePoints)
-                                {
-                                    var ent = CreateEntity(TradeLane_Model);
-                                    if (ent != null)
-                                    {
-                                        //ent.WorldMatrix = Lane1.WorldMatrix;
-                                        var WorldMatrix = MatrixD.CreateWorld(loc, SourceGate.WorldMatrix.Forward, SourceGate.WorldMatrix.Up);
-                                        ent.Teleport(WorldMatrix);
-                                        //ent.WorldMatrix = MatrixD.CreateWorld(loc);
-                                        ent.WorldMatrix = WorldMatrix;
-                                        LaneGates1.Add(ent);
-                                    }
-                                }
-
-                                //for (int i = 0; i < (LaneGatesLocations.Count - LaneGates.Count); i++)
-                                //{
-                                //    var ent = CreateEntity(TradeLane_Model);
-                                //    LaneGates.Add(ent);
-                                //}
+                                //ent.WorldMatrix = Lane1.WorldMatrix;
+                                var WorldMatrix = MatrixD.CreateWorld(loc, SourceGate.WorldMatrix.Forward, SourceGate.WorldMatrix.Up);
+                                ent.Teleport(WorldMatrix);
+                                //ent.WorldMatrix = MatrixD.CreateWorld(loc);
+                                ent.WorldMatrix = WorldMatrix;
+                                LaneGates1.Add(ent);
                             }
                         }
-                                */
+
+                        //for (int i = 0; i < (LaneGatesLocations.Count - LaneGates.Count); i++)
+                        //{
+                        //    var ent = CreateEntity(TradeLane_Model);
+                        //    LaneGates.Add(ent);
+                        //}
+                    }
+                }
+                        */
                         //var ent = CreateEntity(TradeLane_Model);
                     }
                 }
@@ -1222,7 +1261,11 @@ namespace Psycho.TradeLanes
                                     {
                                         ent.WorldMatrix = Lane2.WorldMatrix;
                                         //var WorldMatrix = MatrixD.CreateWorld(loc);
-                                        var WorldMatrix = MatrixD.CreateWorld(loc, Lane2.WorldMatrix.Forward, Lane2.WorldMatrix.Up);
+                                        var WorldMatrix = MatrixD.CreateWorld(
+                                            loc,
+                                            Lane2.WorldMatrix.Forward,
+                                            Lane2.WorldMatrix.Up
+                                        );
                                         //ent.Teleport(WorldMatrix);
                                         //ent.WorldMatrix = MatrixD.CreateWorld(loc);
                                         ent.WorldMatrix = WorldMatrix;
@@ -1243,26 +1286,24 @@ namespace Psycho.TradeLanes
                     }
                 }
 
-
-
-                    /*
-                int index = 0;
-                foreach (var ent in LaneGates)
+                /*
+            int index = 0;
+            foreach (var ent in LaneGates)
+            {
+                if (index < LaneGatesLocations.Count)
                 {
-                    if (index < LaneGatesLocations.Count)
-                    {
-                        ent.WorldMatrix = MatrixD.CreateWorld(LaneGatesLocations[index]);
-                    }
-                    else
-                    {
-                        MyEntities.Remove(ent);
-                        LaneGates.Remove(ent);
-                        break;
-                    }
                     ent.WorldMatrix = MatrixD.CreateWorld(LaneGatesLocations[index]);
-                    index++;
                 }
-                    */
+                else
+                {
+                    MyEntities.Remove(ent);
+                    LaneGates.Remove(ent);
+                    break;
+                }
+                ent.WorldMatrix = MatrixD.CreateWorld(LaneGatesLocations[index]);
+                index++;
+            }
+                */
 
                 /*
                 */
@@ -1280,237 +1321,294 @@ namespace Psycho.TradeLanes
         {
             try
             {
-                    // Get distance between first and last trade lane computers in meters.
-                    var distnace = Vector3D.Distance(LaneMatrix.Translation, TargetPosition);
+                // Get distance between first and last trade lane computers in meters.
+                var distnace = Vector3D.Distance(LaneMatrix.Translation, TargetPosition);
 
-                    var kilometers = distnace / 1000f;
-                    float ringEveryKm = RingInterval / 1000f; // Roughly set a TL ring every X kilometers.
+                var kilometers = distnace / 1000f;
+                float ringEveryKm = RingInterval / 1000f; // Roughly set a TL ring every X kilometers.
 
-                    if (distnace >= ringEveryKm)
+                if (distnace >= ringEveryKm)
+                {
+                    //MyAPIGateway.Utilities.ShowMessage("ff", "Distance: " + distnace.ToString() + "m");
+                    //MyAPIGateway.Utilities.ShowMessage("ff", "calc: " + (MathHelper.RoundToInt(kilometers / ringEveryKm)).ToString());
+                    // Create location points for placing gates.
+                    //int ringEveryKilometer = 50; // Roughly set a TL ring every 10km.
+                    //var middleGateCount = MathHelper.RoundToInt(distnace / ringEveryKilometer);
+
+                    var ringCount = MathHelper.Clamp(
+                        MathHelper.RoundToInt(kilometers / ringEveryKm),
+                        1,
+                        int.MaxValue
+                    );
+                    AddPointsBetweenGates(
+                        LaneMatrix.Translation,
+                        TargetPosition,
+                        ref LaneGatePoints,
+                        ringCount
+                    );
+                }
+                else
+                    AddPointsBetweenGates(
+                        LaneMatrix.Translation,
+                        TargetPosition,
+                        ref LaneGatePoints,
+                        1
+                    );
+
+                GateCountHandler(ref LaneGates, ref LaneGatePoints);
+                GateCountHandler(ref LaneGatesParts1, ref LaneGatePoints, 1);
+
+                //GateCountHandler(ref LaneGatesParts2, ref LaneGatePoints, 2);
+                //GateCountHandler(ref LaneGatesParts3, ref LaneGatePoints, 3);
+
+                //return;
+                // Place the entities (gates) on the location points with offset.
+                // Currently I'm choosing the blocks Right offset since europe and we drive on right lane side.
+                // Although there is no side or orientation in space, there is if there is a reference point.
+                // Two lanes should be a reference points. Seems like in Freelancer <3 the gates are randomly either up or down,
+                // which always bugged me a little. Why in some systems/sectors the gates leading outwards are top ones and on some other systems it's the bottom gate??
+                // No explanation found online regarding that, so for my personal consistency sake between gates,
+                // outbound gates are on the RIGHT SIDE and inbound are LEFT.
+                if (LaneGates.Count > 0 && LaneGates.Count == LaneGatePoints.Count)
+                {
+                    if (!DoOnce)
                     {
-                        //MyAPIGateway.Utilities.ShowMessage("ff", "Distance: " + distnace.ToString() + "m");
-                        //MyAPIGateway.Utilities.ShowMessage("ff", "calc: " + (MathHelper.RoundToInt(kilometers / ringEveryKm)).ToString());
-                        // Create location points for placing gates.
-                        //int ringEveryKilometer = 50; // Roughly set a TL ring every 10km.
-                        //var middleGateCount = MathHelper.RoundToInt(distnace / ringEveryKilometer);
-
-                        var ringCount = MathHelper.Clamp(MathHelper.RoundToInt(kilometers / ringEveryKm), 1, int.MaxValue);
-                        AddPointsBetweenGates(LaneMatrix.Translation, TargetPosition, ref LaneGatePoints, ringCount);
-                    }
-                    else
-                        AddPointsBetweenGates(LaneMatrix.Translation, TargetPosition, ref LaneGatePoints, 1);
-
-                    GateCountHandler(ref LaneGates, ref LaneGatePoints);
-                    GateCountHandler(ref LaneGatesParts1, ref LaneGatePoints, 1);
-
-                    //GateCountHandler(ref LaneGatesParts2, ref LaneGatePoints, 2);
-                    //GateCountHandler(ref LaneGatesParts3, ref LaneGatePoints, 3);
-
-                    //return;
-                    // Place the entities (gates) on the location points with offset.
-                    // Currently I'm choosing the blocks Right offset since europe and we drive on right lane side.
-                    // Although there is no side or orientation in space, there is if there is a reference point.
-                    // Two lanes should be a reference points. Seems like in Freelancer <3 the gates are randomly either up or down,
-                    // which always bugged me a little. Why in some systems/sectors the gates leading outwards are top ones and on some other systems it's the bottom gate??
-                    // No explanation found online regarding that, so for my personal consistency sake between gates,
-                    // outbound gates are on the RIGHT SIDE and inbound are LEFT.
-                    if (LaneGates.Count > 0 && LaneGates.Count == LaneGatePoints.Count)
-                    {
-                        if (!DoOnce)
+                        MyEntity entity = LaneGates[0];
+                        if (entity == null)
                         {
-                            MyEntity entity = LaneGates[0];
-                            if (entity == null)
-                            {
-                                MyAPIGateway.Utilities.ShowMessage("TRADE LANES UAS100", "entity was faulty");
-                                return;
-                            }
-                            var dummy = GetDummyByName(entity, "dummy_lane_detect_1");
-                            DetectDummyLocalMatrix = dummy.Matrix.Translation;
-                            DetectBoundingBox = new MyOrientedBoundingBoxD();
-                            CreateOBB(entity, dummy, out DetectBoundingBox);
-                            dummy = GetDummyByName(entity, "dummy_lane_dock_1");
-                            DockDummyLocalMatrix = dummy.Matrix.Translation;
-                            dummy = GetDummyByName(entity, "dummy_lane_prep_1");
-                            PrepDummyLocalMatrix = dummy.Matrix.Translation;
-                            dummy = GetDummyByName(entity, "dummy_lane_1");
-                            GateDummyLocalMatrix = dummy.Matrix.Translation;
-                            GateBoundingBox = new MyOrientedBoundingBoxD();
-                            CreateOBB(entity, dummy, out GateBoundingBox);
-
-                            DoOnce = true;
-                            //return;
+                            MyAPIGateway.Utilities.ShowMessage(
+                                "TRADE LANES UAS100",
+                                "entity was faulty"
+                            );
+                            return;
                         }
+                        var dummy = GetDummyByName(entity, "dummy_lane_detect_1");
+                        DetectDummyLocalMatrix = dummy.Matrix.Translation;
+                        DetectBoundingBox = new MyOrientedBoundingBoxD();
+                        CreateOBB(entity, dummy, out DetectBoundingBox);
+                        dummy = GetDummyByName(entity, "dummy_lane_dock_1");
+                        DockDummyLocalMatrix = dummy.Matrix.Translation;
+                        dummy = GetDummyByName(entity, "dummy_lane_prep_1");
+                        PrepDummyLocalMatrix = dummy.Matrix.Translation;
+                        dummy = GetDummyByName(entity, "dummy_lane_1");
+                        GateDummyLocalMatrix = dummy.Matrix.Translation;
+                        GateBoundingBox = new MyOrientedBoundingBoxD();
+                        CreateOBB(entity, dummy, out GateBoundingBox);
+
+                        DoOnce = true;
                         //return;
+                    }
+                    //return;
 
-                        for (int i = 0; i < LaneGatePoints.Count; i++)
+                    for (int i = 0; i < LaneGatePoints.Count; i++)
+                    {
+                        Vector3D loc = LaneGatePoints[i];
+                        //Vector3D loc = LaneGatePoints.ElementAt(i);
+                        if (loc == null || loc == Vector3D.Zero)
                         {
-                            Vector3D loc = LaneGatePoints[i];
-                            //Vector3D loc = LaneGatePoints.ElementAt(i);
-                            if (loc == null || loc == Vector3D.Zero)
-                            {
-                                MyAPIGateway.Utilities.ShowMessage("TRADE LANES UAS100", "loc was faulty");
-                                break;
-                            }
-
-                            MyEntity ent = LaneGates[i];
-
-                            MyEntity ent1 = null;
-                            MyEntity ent2 = null;
-                            MyEntity ent3 = null;
-                            if (LaneGatesParts1.Count == LaneGatePoints.Count)
-                                ent1 = LaneGatesParts1[i];
-                            if (LaneGatesParts2.Count == LaneGatePoints.Count)
-                                ent2 = LaneGatesParts2[i];
-                            if (LaneGatesParts3.Count == LaneGatePoints.Count)
-                                ent3 = LaneGatesParts3[i];
-
-                            if (ent == null)
-                            {
-                                MyAPIGateway.Utilities.ShowMessage("TRADE LANES UAS100", "ent was faulty");
-                                break;
-                            }
-
-                            ent.WorldMatrix = MatrixD.CreateWorld(loc + (LaneMatrix.Right * (RingOffset * RingScaleMult)), LaneMatrix.Forward, LaneMatrix.Up);
-                            if (ent1 != null)
-                                ent1.WorldMatrix = MatrixD.CreateWorld(loc + (LaneMatrix.Right * (RingOffset * RingScaleMult)), LaneMatrix.Forward, LaneMatrix.Up);
-                            if (ent2 != null)
-                                ent2.WorldMatrix = MatrixD.CreateWorld(loc + (LaneMatrix.Right * (RingOffset * RingScaleMult)), LaneMatrix.Forward, LaneMatrix.Up);
-                            if (ent3 != null)
-                                ent3.WorldMatrix = MatrixD.CreateWorld(loc + (LaneMatrix.Right * (RingOffset * RingScaleMult)), LaneMatrix.Forward, LaneMatrix.Up);
-
-                            //var detectDummy = GetDummyByName(TargetLaneEntity, "dummy_lane_detect_1");
-                            //var dockDummy = GetDummyByName(TargetLaneEntity, "dummy_lane_dock_1");
-                            //var prepDummy = GetDummyByName(TargetLaneEntity, "dummy_lane_prep_1");
-                            //var gateDummy = GetDummyByName(TargetLaneEntity, "dummy_lane_1");
-
-                            if (!LaneDataDict.ContainsKey(ent))
-                                LaneDataDict[ent] = new LaneData();
-
-                            /*
-                            LaneDataDict[ent].DetectDummyLoc = Vector3D.Transform(detectDummy.Matrix.Translation, ent.WorldMatrix);
-                            LaneDataDict[ent].DockDummyLoc = Vector3D.Transform(dockDummy.Matrix.Translation, ent.WorldMatrix);
-                            LaneDataDict[ent].PrepDummyLoc = Vector3D.Transform(prepDummy.Matrix.Translation, ent.WorldMatrix);
-                            LaneDataDict[ent].GateDummyLoc = Vector3D.Transform(gateDummy.Matrix.Translation, ent.WorldMatrix);
-
-                            LaneDataDict[ent].DetectBox = new MyOrientedBoundingBoxD();
-                            CreateOBB(ent, detectDummy, out LaneDataDict[ent].DetectBox);
-                            CreateOBB(ent, gateDummy, out LaneDataDict[ent].GateBox);
-                            */
+                            MyAPIGateway.Utilities.ShowMessage(
+                                "TRADE LANES UAS100",
+                                "loc was faulty"
+                            );
+                            break;
                         }
 
-                        TargetLaneEntity = LaneGates[LaneGates.Count - 1];
-                        GateBoundingBox.Center = TargetLaneEntity.WorldMatrix.Translation;
+                        MyEntity ent = LaneGates[i];
+
+                        MyEntity ent1 = null;
+                        MyEntity ent2 = null;
+                        MyEntity ent3 = null;
+                        if (LaneGatesParts1.Count == LaneGatePoints.Count)
+                            ent1 = LaneGatesParts1[i];
+                        if (LaneGatesParts2.Count == LaneGatePoints.Count)
+                            ent2 = LaneGatesParts2[i];
+                        if (LaneGatesParts3.Count == LaneGatePoints.Count)
+                            ent3 = LaneGatesParts3[i];
+
+                        if (ent == null)
+                        {
+                            MyAPIGateway.Utilities.ShowMessage(
+                                "TRADE LANES UAS100",
+                                "ent was faulty"
+                            );
+                            break;
+                        }
+
+                        ent.WorldMatrix = MatrixD.CreateWorld(
+                            loc + (LaneMatrix.Right * (RingOffset * RingScaleMult)),
+                            LaneMatrix.Forward,
+                            LaneMatrix.Up
+                        );
+                        if (ent1 != null)
+                            ent1.WorldMatrix = MatrixD.CreateWorld(
+                                loc + (LaneMatrix.Right * (RingOffset * RingScaleMult)),
+                                LaneMatrix.Forward,
+                                LaneMatrix.Up
+                            );
+                        if (ent2 != null)
+                            ent2.WorldMatrix = MatrixD.CreateWorld(
+                                loc + (LaneMatrix.Right * (RingOffset * RingScaleMult)),
+                                LaneMatrix.Forward,
+                                LaneMatrix.Up
+                            );
+                        if (ent3 != null)
+                            ent3.WorldMatrix = MatrixD.CreateWorld(
+                                loc + (LaneMatrix.Right * (RingOffset * RingScaleMult)),
+                                LaneMatrix.Forward,
+                                LaneMatrix.Up
+                            );
+
+                        //var detectDummy = GetDummyByName(TargetLaneEntity, "dummy_lane_detect_1");
+                        //var dockDummy = GetDummyByName(TargetLaneEntity, "dummy_lane_dock_1");
+                        //var prepDummy = GetDummyByName(TargetLaneEntity, "dummy_lane_prep_1");
+                        //var gateDummy = GetDummyByName(TargetLaneEntity, "dummy_lane_1");
+
+                        if (!LaneDataDict.ContainsKey(ent))
+                            LaneDataDict[ent] = new LaneData();
+
                         /*
-                        TargetLaneDummy = GetDummyByName(TargetLaneEntity, "dummy_lane_1");
-                        if (TargetLaneDummy != null)
-                        {
-                            TargetLaneDummyLocation = Vector3D.Transform(TargetLaneDummy.Matrix.Translation, TargetLaneEntity.WorldMatrix);
-                            CreateOBB(TargetLaneEntity, TargetLaneDummy, out TargetLaneGateBox);
-                        }
+                        LaneDataDict[ent].DetectDummyLoc = Vector3D.Transform(detectDummy.Matrix.Translation, ent.WorldMatrix);
+                        LaneDataDict[ent].DockDummyLoc = Vector3D.Transform(dockDummy.Matrix.Translation, ent.WorldMatrix);
+                        LaneDataDict[ent].PrepDummyLoc = Vector3D.Transform(prepDummy.Matrix.Translation, ent.WorldMatrix);
+                        LaneDataDict[ent].GateDummyLoc = Vector3D.Transform(gateDummy.Matrix.Translation, ent.WorldMatrix);
+
+                        LaneDataDict[ent].DetectBox = new MyOrientedBoundingBoxD();
+                        CreateOBB(ent, detectDummy, out LaneDataDict[ent].DetectBox);
+                        CreateOBB(ent, gateDummy, out LaneDataDict[ent].GateBox);
                         */
+                    }
 
-                        /*
+                    TargetLaneEntity = LaneGates[LaneGates.Count - 1];
+                    GateBoundingBox.Center = TargetLaneEntity.WorldMatrix.Translation;
+                    /*
+                    TargetLaneDummy = GetDummyByName(TargetLaneEntity, "dummy_lane_1");
+                    if (TargetLaneDummy != null)
+                    {
+                        TargetLaneDummyLocation = Vector3D.Transform(TargetLaneDummy.Matrix.Translation, TargetLaneEntity.WorldMatrix);
+                        CreateOBB(TargetLaneEntity, TargetLaneDummy, out TargetLaneGateBox);
+                    }
+                    */
+
+                    /*
+                    foreach (var gate in LaneGates)
+                    {
+                        if (Vector3D.DistanceSquared(MyAPIGateway.Session.Camera.Position, gate.WorldMatrix.Translation) > 10 * 10)
+                        //if (Vector3D.Distance(MyAPIGateway.Session.Player.Character.WorldMatrix.Translation, gate.WorldMatrix.Translation) > 10)
+                        {
+                            if (GateParticles.ContainsKey(gate))
+                                StopParticleEffects(GateParticles[gate]);
+                            else
+                                ResumeParticleEffects(GateParticles[gate]);
+                        }
+                    }
+                    */
+
+                    /*
+                    for (int i = LaneGates.Count - 1; i >= 0; i--)
+                    {
+                        var gate = LaneGates[i];
+                        if (gate != null)
+                        {
+                            if (GateParticles.ContainsKey(gate))
+                            {
+                                if (MyAPIGateway.Session?.Player?.Character != null && Vector3D.Distance(MyAPIGateway.Session.Player.Character.WorldMatrix.Translation, gate.WorldMatrix.Translation) > 10)
+                                {
+                                }
+                                    RemoveParticleEffects(GateParticles[gate], true);
+                                    GateParticles.Remove(gate);
+                            }
+                        }
+                    }
+                    */
+
+                    /*
+                    if (ent != null)
+                    {
+                        if (!GateParticles.ContainsKey(ent))
+                        {
+                            //RingParticles = SpawnParticleEffectsOnto(ent, RingActivationAndIdleParticleName, MatrixD.Identity);
+                            GateParticles[ent] = SpawnParticleEffectsOnto(ent, RingActivationAndIdleParticleName, MatrixD.Identity);
+                        }
+                        //GateParticles.Add(RingParticles);
+
+                        //var sound = SpawnSoundEmitter(ent as IMyEntity, "ArcDroneLoopSmall", 2f);
+                        //GateSounds[ent] = sound;
+                    }
+                    */
+
+                    if (
+                        MyAPIGateway.Session?.Player?.Character != null
+                        && MyAPIGateway.Session?.Camera != null
+                    )
+                    {
                         foreach (var gate in LaneGates)
                         {
-                            if (Vector3D.DistanceSquared(MyAPIGateway.Session.Camera.Position, gate.WorldMatrix.Translation) > 10 * 10)
-                            //if (Vector3D.Distance(MyAPIGateway.Session.Player.Character.WorldMatrix.Translation, gate.WorldMatrix.Translation) > 10)
-                            {
-                                if (GateParticles.ContainsKey(gate))
-                                    StopParticleEffects(GateParticles[gate]);
-                                else
-                                    ResumeParticleEffects(GateParticles[gate]);
-                            }
-                        }
-                        */
-
-                        /*
-                        for (int i = LaneGates.Count - 1; i >= 0; i--)
-                        {
-                            var gate = LaneGates[i];
                             if (gate != null)
                             {
-                                if (GateParticles.ContainsKey(gate))
+                                //if (Vector3D.Distance(MyAPIGateway.Session.Player.Character.WorldMatrix.Translation, gate.WorldMatrix.Translation) > ParticleDistance)
+                                if (
+                                    Vector3D.DistanceSquared(
+                                        MyAPIGateway.Session.Camera.Position,
+                                        gate.WorldMatrix.Translation
+                                    )
+                                    > ParticleDistance * ParticleDistance
+                                )
                                 {
-                                    if (MyAPIGateway.Session?.Player?.Character != null && Vector3D.Distance(MyAPIGateway.Session.Player.Character.WorldMatrix.Translation, gate.WorldMatrix.Translation) > 10)
+                                    if (GateParticles.ContainsKey(gate))
                                     {
-                                    }
                                         RemoveParticleEffects(GateParticles[gate], true);
                                         GateParticles.Remove(gate);
+                                    }
                                 }
-                            }
-                        }
-                        */
-
-                        /*
-                        if (ent != null)
-                        {
-                            if (!GateParticles.ContainsKey(ent))
-                            {
-                                //RingParticles = SpawnParticleEffectsOnto(ent, RingActivationAndIdleParticleName, MatrixD.Identity);
-                                GateParticles[ent] = SpawnParticleEffectsOnto(ent, RingActivationAndIdleParticleName, MatrixD.Identity);
-                            }
-                            //GateParticles.Add(RingParticles);
-
-                            //var sound = SpawnSoundEmitter(ent as IMyEntity, "ArcDroneLoopSmall", 2f);
-                            //GateSounds[ent] = sound;
-                        }
-                        */
-
-                        if (MyAPIGateway.Session?.Player?.Character != null && MyAPIGateway.Session?.Camera != null)
-                        {
-                            foreach (var gate in LaneGates)
-                            {
-                                if (gate != null)
+                                else
                                 {
-                                    //if (Vector3D.Distance(MyAPIGateway.Session.Player.Character.WorldMatrix.Translation, gate.WorldMatrix.Translation) > ParticleDistance)
-                                    if (Vector3D.DistanceSquared(MyAPIGateway.Session.Camera.Position, gate.WorldMatrix.Translation) > ParticleDistance * ParticleDistance)
+                                    if (!GateParticles.ContainsKey(gate))
                                     {
-                                        if (GateParticles.ContainsKey(gate))
-                                        {
-                                            RemoveParticleEffects(GateParticles[gate], true);
-                                            GateParticles.Remove(gate);
-                                        }
-                                    }
-                                    else
-                                    {
-                                        if (!GateParticles.ContainsKey(gate))
-                                        {
-                                            //RingParticles = SpawnParticleEffectsOnto(ent, RingActivationAndIdleParticleName, MatrixD.Identity);
-                                            if (MyAPIGateway.Utilities.IsDedicated == false)
-                                                GateParticles[gate] = SpawnParticleEffectsOnto(gate, RingActivationAndIdleParticleName, MatrixD.Identity);
-                                        }
+                                        //RingParticles = SpawnParticleEffectsOnto(ent, RingActivationAndIdleParticleName, MatrixD.Identity);
+                                        if (MyAPIGateway.Utilities.IsDedicated == false)
+                                            GateParticles[gate] = SpawnParticleEffectsOnto(
+                                                gate,
+                                                RingActivationAndIdleParticleName,
+                                                MatrixD.Identity
+                                            );
                                     }
                                 }
-                            }
-                        }
-
-                        foreach (var gate in LaneGates)
-                        {
-                            //ArcDroneLoopSmall
-                            //ArcDroneLoopMedium
-                            //ArcDroneLoopLarge
-                            //ShipSmallRunSlow
-                            //ShipSmallRunMedium
-                            //ShipSmallEngine
-                            //ShipLargeIdle
-                            //ShipLargeRunLoop
-                            //ShipLargeEngine
-                            //ArcPlayJet
-                            //ArcPlayJetRun
-                            //RealPlayJet
-                            //ShipSmallRunSlow
-                            //var sound = SpawnSoundFX(gate, "ArcDroneLoopLarge", 0.8f, 500f);
-                            //var sound = SpawnSoundFX(gate, RingIdleSoundName, RingIdleSoundVolume, RingIdleSoundDistance);
-                            if (gate == null)
-                                continue;
-
-                            if (!LaneRingSounds.ContainsKey(gate))
-                            {
-                                if (MyAPIGateway.Utilities.IsDedicated == false)
-                                    LaneRingSounds[gate] = SpawnSoundFX(gate, RingIdleSoundName, RingIdleSoundVolume, RingIdleSoundDistance);
                             }
                         }
                     }
+
+                    foreach (var gate in LaneGates)
+                    {
+                        //ArcDroneLoopSmall
+                        //ArcDroneLoopMedium
+                        //ArcDroneLoopLarge
+                        //ShipSmallRunSlow
+                        //ShipSmallRunMedium
+                        //ShipSmallEngine
+                        //ShipLargeIdle
+                        //ShipLargeRunLoop
+                        //ShipLargeEngine
+                        //ArcPlayJet
+                        //ArcPlayJetRun
+                        //RealPlayJet
+                        //ShipSmallRunSlow
+                        //var sound = SpawnSoundFX(gate, "ArcDroneLoopLarge", 0.8f, 500f);
+                        //var sound = SpawnSoundFX(gate, RingIdleSoundName, RingIdleSoundVolume, RingIdleSoundDistance);
+                        if (gate == null)
+                            continue;
+
+                        if (!LaneRingSounds.ContainsKey(gate))
+                        {
+                            if (MyAPIGateway.Utilities.IsDedicated == false)
+                                LaneRingSounds[gate] = SpawnSoundFX(
+                                    gate,
+                                    RingIdleSoundName,
+                                    RingIdleSoundVolume,
+                                    RingIdleSoundDistance
+                                );
+                        }
+                    }
+                }
             }
             catch (Exception e)
             {
@@ -1548,8 +1646,18 @@ namespace Psycho.TradeLanes
             {
                 foreach (var ring in LaneGatesParts1)
                 {
-                    if (MyAPIGateway.Session?.Player?.Character != null && Vector3D.Distance(ring.WorldMatrix.Translation, MyAPIGateway.Session.Player.Character.WorldMatrix.Translation) < 3000)
-                        RotateRing2(ring, Vector3D.Forward, MathHelper.ToRadians(RingRotationSpeed));
+                    if (
+                        MyAPIGateway.Session?.Player?.Character != null
+                        && Vector3D.Distance(
+                            ring.WorldMatrix.Translation,
+                            MyAPIGateway.Session.Player.Character.WorldMatrix.Translation
+                        ) < 3000
+                    )
+                        RotateRing2(
+                            ring,
+                            Vector3D.Forward,
+                            MathHelper.ToRadians(RingRotationSpeed)
+                        );
                 }
 
                 if (!HasTarget)
@@ -1630,7 +1738,11 @@ namespace Psycho.TradeLanes
                 var from = ReadCustomData(CustomData, TradeLaneHomeKeyword, TradeLaneSeparator);
                 var to = ReadCustomData(CustomData, TradeLaneTargetKeyword, TradeLaneSeparator);
 
-                if (string.IsNullOrEmpty(id) == false && string.IsNullOrEmpty(from) == false && string.IsNullOrEmpty(to) == false)
+                if (
+                    string.IsNullOrEmpty(id) == false
+                    && string.IsNullOrEmpty(from) == false
+                    && string.IsNullOrEmpty(to) == false
+                )
                 {
                     Block.CubeGrid.CustomName = "TL " + id + " " + from + " > " + to;
                 }
@@ -1668,7 +1780,11 @@ namespace Psycho.TradeLanes
                 //Block.CubeGrid.CustomName = "TL " + id + " " + from + " > " + to;
 
                 float radius = SafeZoneRadius;
-                var data = ReadCustomData(CustomData, TradeLaneComputerSafeZoneRadiusKeyword, TradeLaneSeparator);
+                var data = ReadCustomData(
+                    CustomData,
+                    TradeLaneComputerSafeZoneRadiusKeyword,
+                    TradeLaneSeparator
+                );
 
                 if (float.TryParse(data, out radius))
                 {
@@ -1698,12 +1814,22 @@ namespace Psycho.TradeLanes
 
                                 SafeZone.Close();
                                 SafeZone = null;
-                                SafeZone = SpawnSafeZone(Block.WorldMatrix.Translation, newRadius, SafeZoneTexture, SafeZoneShape);
+                                SafeZone = SpawnSafeZone(
+                                    Block.WorldMatrix.Translation,
+                                    newRadius,
+                                    SafeZoneTexture,
+                                    SafeZoneShape
+                                );
                             }
                         }
                         else
                         {
-                            SafeZone = SpawnSafeZone(Block.WorldMatrix.Translation, newRadius, SafeZoneTexture, SafeZoneShape);
+                            SafeZone = SpawnSafeZone(
+                                Block.WorldMatrix.Translation,
+                                newRadius,
+                                SafeZoneTexture,
+                                SafeZoneShape
+                            );
                         }
                     }
                 }
@@ -1719,7 +1845,12 @@ namespace Psycho.TradeLanes
                     }
                     else
                     {
-                        SafeZone = SpawnSafeZone(Block.WorldMatrix.Translation, SafeZoneRadius, SafeZoneTexture, SafeZoneShape);
+                        SafeZone = SpawnSafeZone(
+                            Block.WorldMatrix.Translation,
+                            SafeZoneRadius,
+                            SafeZoneTexture,
+                            SafeZoneShape
+                        );
                     }
                 }
             }
@@ -1733,8 +1864,16 @@ namespace Psycho.TradeLanes
         {
             try
             {
-                var scaleData = ReadCustomData(CustomData, TradeLaneRingScaleKeyword, TradeLaneSeparator);
-                var renderData = ReadCustomData(CustomData, TradeLaneRingInvisibleModelsKeyword, TradeLaneSeparator);
+                var scaleData = ReadCustomData(
+                    CustomData,
+                    TradeLaneRingScaleKeyword,
+                    TradeLaneSeparator
+                );
+                var renderData = ReadCustomData(
+                    CustomData,
+                    TradeLaneRingInvisibleModelsKeyword,
+                    TradeLaneSeparator
+                );
                 float scale = RingScaleMult;
                 float newScaleMult = RingScaleMult;
                 bool visibleRings = RenderRings;
@@ -1873,7 +2012,11 @@ namespace Psycho.TradeLanes
                 //MyAPIGateway.Utilities.ShowMessage("TradeLaneComputer", "CustomDataChanged");
                 //CheckBlockCustomData();
                 //asdasd
-                rightAntenna = GetAntennaInDirection(Block.CubeGrid, Block, Block.WorldMatrix.Right);
+                rightAntenna = GetAntennaInDirection(
+                    Block.CubeGrid,
+                    Block,
+                    Block.WorldMatrix.Right
+                );
                 leftAntenna = GetAntennaInDirection(Block.CubeGrid, Block, Block.WorldMatrix.Left);
                 antenna = GetAntenna(Block.CubeGrid, rightAntenna, leftAntenna);
             }
@@ -1891,7 +2034,11 @@ namespace Psycho.TradeLanes
                     if (!int.TryParse(Block.CustomName.Substring(Block.CustomName.LastIndexOf(':') + 1), out laneId))
                         antenna.CustomName = "Trade Lane " + laneId.ToString();
                     */
-                    antennaData = ReadCustomData(CustomData, TradeLaneIdKeyword, TradeLaneSeparator);
+                    antennaData = ReadCustomData(
+                        CustomData,
+                        TradeLaneIdKeyword,
+                        TradeLaneSeparator
+                    );
 
                     if (!string.IsNullOrEmpty(antennaData))
                     {
@@ -1909,7 +2056,11 @@ namespace Psycho.TradeLanes
             {
                 if (rightAntenna != null)
                 {
-                    antennaData = ReadCustomData(CustomData, TradeLaneTargetKeyword, TradeLaneSeparator);
+                    antennaData = ReadCustomData(
+                        CustomData,
+                        TradeLaneTargetKeyword,
+                        TradeLaneSeparator
+                    );
 
                     if (!string.IsNullOrEmpty(antennaData))
                     {
@@ -1927,7 +2078,11 @@ namespace Psycho.TradeLanes
             {
                 if (leftAntenna != null)
                 {
-                    antennaData = ReadCustomData(CustomData, TradeLaneHomeKeyword, TradeLaneSeparator);
+                    antennaData = ReadCustomData(
+                        CustomData,
+                        TradeLaneHomeKeyword,
+                        TradeLaneSeparator
+                    );
 
                     if (!string.IsNullOrEmpty(antennaData))
                     {
@@ -1948,7 +2103,11 @@ namespace Psycho.TradeLanes
             {
                 if (SafeZoneEnabled)
                 {
-                    var zoneSize = ReadCustomData(CustomData, TradeLaneComputerSafeZoneRadiusKeyword, TradeLaneSeparator);
+                    var zoneSize = ReadCustomData(
+                        CustomData,
+                        TradeLaneComputerSafeZoneRadiusKeyword,
+                        TradeLaneSeparator
+                    );
                     if (string.IsNullOrEmpty(zoneSize) == false)
                     {
                         float radius = SafeZoneRadius;
@@ -1974,7 +2133,12 @@ namespace Psycho.TradeLanes
                                 }
                                 else
                                 {
-                                    SafeZone = SpawnSafeZone(Block.WorldMatrix.Translation, SafeZoneRadius, SafeZoneTexture, SafeZoneShape);
+                                    SafeZone = SpawnSafeZone(
+                                        Block.WorldMatrix.Translation,
+                                        SafeZoneRadius,
+                                        SafeZoneTexture,
+                                        SafeZoneShape
+                                    );
                                 }
                             }
                         }
@@ -1983,7 +2147,11 @@ namespace Psycho.TradeLanes
                     //SafeZone.Radius = SafeZoneRadius;
                 }
 
-                var scale = ReadCustomData(CustomData, TradeLaneRingScaleKeyword, TradeLaneSeparator);
+                var scale = ReadCustomData(
+                    CustomData,
+                    TradeLaneRingScaleKeyword,
+                    TradeLaneSeparator
+                );
                 if (string.IsNullOrEmpty(scale) == false)
                 {
                     float scaleMult = RingScaleMult;
@@ -1997,7 +2165,7 @@ namespace Psycho.TradeLanes
                 // however, new scale should be applied when cut-pasting the trade lane computer again.
                 if (LaneGates.Count > 0)
                 {
-                    foreach(var ring in LaneGates)
+                    foreach (var ring in LaneGates)
                     {
                         ring.PositionComp.Scale = RingScaleMult;
                     }
@@ -2018,11 +2186,21 @@ namespace Psycho.TradeLanes
             }
         }
 
-        private MySafeZone SpawnSafeZone(Vector3D position, float radius, string texture = "SafeZone_Texture_Default", MySafeZoneShape shape = MySafeZoneShape.Sphere)
+        private MySafeZone SpawnSafeZone(
+            Vector3D position,
+            float radius,
+            string texture = "SafeZone_Texture_Default",
+            MySafeZoneShape shape = MySafeZoneShape.Sphere
+        )
         {
             // Create an object builder for the safe zone
-            var safeZoneBuilder = MyObjectBuilderSerializer.CreateNewObject<MyObjectBuilder_SafeZone>();
-            safeZoneBuilder.PositionAndOrientation = new MyPositionAndOrientation(position, Vector3D.Forward, Vector3D.Up);
+            var safeZoneBuilder =
+                MyObjectBuilderSerializer.CreateNewObject<MyObjectBuilder_SafeZone>();
+            safeZoneBuilder.PositionAndOrientation = new MyPositionAndOrientation(
+                position,
+                Vector3D.Forward,
+                Vector3D.Up
+            );
             safeZoneBuilder.Radius = radius;
             safeZoneBuilder.Shape = shape;
             //safeZoneBuilder.AllowedActions = 0;
@@ -2085,7 +2263,12 @@ namespace Psycho.TradeLanes
             return safeZone;
         }
 
-        private void RotateRing(MyEntity ringEntity, Vector3D rotationAxis, double rotation, bool continuous = false)
+        private void RotateRing(
+            MyEntity ringEntity,
+            Vector3D rotationAxis,
+            double rotation,
+            bool continuous = false
+        )
         {
             /*
             if (MyAPIGateway.Utilities.IsDedicated == true)
@@ -2101,7 +2284,10 @@ namespace Psycho.TradeLanes
             MatrixD rotationMatrix;
             // Create a rotation matrix around the specified axis
             if (continuous)
-                rotationMatrix = MatrixD.CreateFromAxisAngle(rotationAxis, rotation * MyEngineConstants.UPDATE_STEP_SIZE_IN_SECONDS);
+                rotationMatrix = MatrixD.CreateFromAxisAngle(
+                    rotationAxis,
+                    rotation * MyEngineConstants.UPDATE_STEP_SIZE_IN_SECONDS
+                );
             else
                 rotationMatrix = MatrixD.CreateFromAxisAngle(rotationAxis, rotation);
 
@@ -2132,7 +2318,13 @@ namespace Psycho.TradeLanes
         }
 
         double Rotator = 0;
-        private void RotateRing2(MyEntity ringEntity, Vector3D rotationAxis, double rotation, bool continuous = false)
+
+        private void RotateRing2(
+            MyEntity ringEntity,
+            Vector3D rotationAxis,
+            double rotation,
+            bool continuous = false
+        )
         {
             /*
             if (MyAPIGateway.Utilities.IsDedicated == true)
@@ -2262,18 +2454,34 @@ namespace Psycho.TradeLanes
 
                     if (i == (LaneGates.Count - 1))
                     {
-                        GateBoundingBox.Center = Vector3D.Transform(GateDummyLocalMatrix, gate.WorldMatrix);
-                        var dummyMatrix = MatrixD.CreateWorld(Vector3D.Transform(GateDummyLocalMatrix, gate.WorldMatrix));
+                        GateBoundingBox.Center = Vector3D.Transform(
+                            GateDummyLocalMatrix,
+                            gate.WorldMatrix
+                        );
+                        var dummyMatrix = MatrixD.CreateWorld(
+                            Vector3D.Transform(GateDummyLocalMatrix, gate.WorldMatrix)
+                        );
                         var laneMatrix = gate.WorldMatrix;
-                        Quaternion.CreateFromRotationMatrix(ref laneMatrix, out GateBoundingBox.Orientation);
+                        Quaternion.CreateFromRotationMatrix(
+                            ref laneMatrix,
+                            out GateBoundingBox.Orientation
+                        );
                         //DrawOBB(GateBoundingBox, color);
                     }
                     else
                     {
-                        DetectBoundingBox.Center = Vector3D.Transform(DetectDummyLocalMatrix, gate.WorldMatrix);
-                        var dummyMatrix = MatrixD.CreateWorld(Vector3D.Transform(DetectDummyLocalMatrix, gate.WorldMatrix));
+                        DetectBoundingBox.Center = Vector3D.Transform(
+                            DetectDummyLocalMatrix,
+                            gate.WorldMatrix
+                        );
+                        var dummyMatrix = MatrixD.CreateWorld(
+                            Vector3D.Transform(DetectDummyLocalMatrix, gate.WorldMatrix)
+                        );
                         var laneMatrix = gate.WorldMatrix;
-                        Quaternion.CreateFromRotationMatrix(ref laneMatrix, out DetectBoundingBox.Orientation);
+                        Quaternion.CreateFromRotationMatrix(
+                            ref laneMatrix,
+                            out DetectBoundingBox.Orientation
+                        );
                         //DrawOBB(DetectBoundingBox, color);
                         if (TradeLaneNetwork.IsServer && (!IsStandIn || StandInDue(gate, i)))
                             DockingHandler(gate);
@@ -2288,7 +2496,10 @@ namespace Psycho.TradeLanes
                         {
                             if (MyAPIGateway.Session?.Player?.Character != null)
                             {
-                                var distance = Vector3D.Distance(MyAPIGateway.Session.Player.Character.WorldMatrix.Translation, gate.WorldMatrix.Translation);
+                                var distance = Vector3D.Distance(
+                                    MyAPIGateway.Session.Player.Character.WorldMatrix.Translation,
+                                    gate.WorldMatrix.Translation
+                                );
                                 if (MathHelper.Floor(distance) <= TradeLaneHeadingMarkerDistance)
                                 {
                                     dist = distance;
@@ -2353,7 +2564,10 @@ namespace Psycho.TradeLanes
         private bool GpsMarkersOn()
         {
             bool on;
-            return bool.TryParse(ReadCustomData(CustomData, TradeLaneGpsMarkersKeyword, TradeLaneSeparator), out on) && on;
+            return bool.TryParse(
+                    ReadCustomData(CustomData, TradeLaneGpsMarkersKeyword, TradeLaneSeparator),
+                    out on
+                ) && on;
         }
 
         private class GpsWithDistance
@@ -2370,9 +2584,16 @@ namespace Psycho.TradeLanes
             var globalGps = $"Trade Lane {id} | {from}-{to}";
             var globalLaneIdent = $"Trade Lane Network\nID:{LaneGridId}";
 
-            Vector3D characterLocation = MyAPIGateway.Session.Player.Character.WorldMatrix.Translation;
+            Vector3D characterLocation = MyAPIGateway
+                .Session
+                .Player
+                .Character
+                .WorldMatrix
+                .Translation;
 
-            var gpsList = MyAPIGateway.Session.GPS.GetGpsList(MyAPIGateway.Session.Player.IdentityId);
+            var gpsList = MyAPIGateway.Session.GPS.GetGpsList(
+                MyAPIGateway.Session.Player.IdentityId
+            );
 
             if (gpsList == null || gpsList.Count == 0)
                 return;
@@ -2399,7 +2620,10 @@ namespace Psycho.TradeLanes
                     if (gpsWithDistance.Gps.Name != gpsName)
                     {
                         gpsWithDistance.Gps.Name = gpsName;
-                        MyAPIGateway.Session.GPS.ModifyGps(MyAPIGateway.Session.Player.IdentityId, gpsWithDistance.Gps);
+                        MyAPIGateway.Session.GPS.ModifyGps(
+                            MyAPIGateway.Session.Player.IdentityId,
+                            gpsWithDistance.Gps
+                        );
                     }
                 }
             }
@@ -2407,21 +2631,31 @@ namespace Psycho.TradeLanes
 
         private void AddGpsMarker(Vector3D translation, string id, string from, string to)
         {
-            if ((!IsStandIn && (Block.CubeGrid == null || Block.CubeGrid.Physics == null)) || MyAPIGateway.Session?.Player == null)
+            if (
+                (!IsStandIn && (Block.CubeGrid == null || Block.CubeGrid.Physics == null))
+                || MyAPIGateway.Session?.Player == null
+            )
                 return;
 
             //var localGpsName = $"Trade Lane {id}\nFrom {from}\nTo {to}";
             var localGpsName = $"TL{id} | {from} > {to}";
             var localLaneIdent = $"Trade Lane Information\nID:{LaneGridId}";
 
-            var existingGps = MyAPIGateway.Session.GPS.GetGpsList(MyAPIGateway.Session.Player.IdentityId)
-            .FirstOrDefault(gps => gps.Description.Contains(localLaneIdent));
+            var existingGps = MyAPIGateway
+                .Session.GPS.GetGpsList(MyAPIGateway.Session.Player.IdentityId)
+                .FirstOrDefault(gps => gps.Description.Contains(localLaneIdent));
             //.FirstOrDefault(gps => gps.Name == localGpsName);
 
             if (existingGps == null)
             {
                 //MyAPIGateway.Utilities.ShowNotification("create");
-                var gps = MyAPIGateway.Session.GPS.Create(localGpsName, localLaneIdent, translation, true, false);
+                var gps = MyAPIGateway.Session.GPS.Create(
+                    localGpsName,
+                    localLaneIdent,
+                    translation,
+                    true,
+                    false
+                );
                 gps.GPSColor = Color.Gold.ToVector4();
                 MyAPIGateway.Session.GPS.AddLocalGps(gps);
             }
@@ -2432,7 +2666,10 @@ namespace Psycho.TradeLanes
                     //MyAPIGateway.Utilities.ShowNotification("change");
                     existingGps.Name = localGpsName;
                     existingGps.Coords = translation;
-                    MyAPIGateway.Session.GPS.ModifyGps(MyAPIGateway.Session.Player.IdentityId, existingGps);
+                    MyAPIGateway.Session.GPS.ModifyGps(
+                        MyAPIGateway.Session.Player.IdentityId,
+                        existingGps
+                    );
                     /*
                     MyAPIGateway.Session.GPS.RemoveLocalGps(existingGps);
                     var gps = MyAPIGateway.Session.GPS.Create(localGpsName, localLaneIdent, translation, false, false);
@@ -2449,8 +2686,9 @@ namespace Psycho.TradeLanes
                 return;
             //MyAPIGateway.Utilities.ShowNotification("remove");
             var localLaneIdent = $"Trade Lane Information\nID:{LaneGridId}";
-            var existingGps = MyAPIGateway.Session.GPS.GetGpsList(MyAPIGateway.Session.Player.IdentityId)
-            .FirstOrDefault(gps => gps.Description.Contains(localLaneIdent));
+            var existingGps = MyAPIGateway
+                .Session.GPS.GetGpsList(MyAPIGateway.Session.Player.IdentityId)
+                .FirstOrDefault(gps => gps.Description.Contains(localLaneIdent));
             if (existingGps != null)
             {
                 MyAPIGateway.Session.GPS.RemoveLocalGps(existingGps);
@@ -2465,11 +2703,22 @@ namespace Psycho.TradeLanes
             var globalGps = $"Trade Lane {id} | {from}-{to}";
             var localGps = $"Trade Lane {id}\nFrom {from}\nTo {to}";
 
-            var dist = MathHelper.RoundOn2((float)Vector3D.Distance(MyAPIGateway.Session.Player.Character.WorldMatrix.Translation, LaneMatrix.Translation));
+            var dist = MathHelper.RoundOn2(
+                (float)
+                    Vector3D.Distance(
+                        MyAPIGateway.Session.Player.Character.WorldMatrix.Translation,
+                        LaneMatrix.Translation
+                    )
+            );
 
             //GpsMarkers.Clear();
 
-            if (string.IsNullOrEmpty(id) == false && string.IsNullOrEmpty(from) == false && string.IsNullOrEmpty(to) == false && (IsStandIn || Block.CubeGrid != null))
+            if (
+                string.IsNullOrEmpty(id) == false
+                && string.IsNullOrEmpty(from) == false
+                && string.IsNullOrEmpty(to) == false
+                && (IsStandIn || Block.CubeGrid != null)
+            )
             {
                 var gridId = LaneGridId;
 
@@ -2485,16 +2734,23 @@ namespace Psycho.TradeLanes
 
                 if (string.IsNullOrEmpty(from) == false && string.IsNullOrEmpty(to) == false)
                 {
-                    var existingGps = MyAPIGateway.Session.GPS.GetGpsList(MyAPIGateway.Session.Player.IdentityId)
+                    var existingGps = MyAPIGateway
+                        .Session.GPS.GetGpsList(MyAPIGateway.Session.Player.IdentityId)
                         .FirstOrDefault(gps => gps.Description.Contains(globalLaneIdent));
                     //.FirstOrDefault(gps => gps.Name == globalGps);
                     if (string.IsNullOrEmpty(globalGps) == false)
                     {
                         if (existingGps == null)
                         {
-                            var gps = MyAPIGateway.Session.GPS.Create(globalGps, $"{globalLaneIdent}\nFrom: {from}\nTo: {to}", translation, false, false);
+                            var gps = MyAPIGateway.Session.GPS.Create(
+                                globalGps,
+                                $"{globalLaneIdent}\nFrom: {from}\nTo: {to}",
+                                translation,
+                                false,
+                                false
+                            );
                             //gps.GPSColor = Color.Gold.ToVector4();
-                            gps.GPSColor = new Vector4(255, 190, 0 ,255);
+                            gps.GPSColor = new Vector4(255, 190, 0, 255);
                             MyAPIGateway.Session.GPS.AddLocalGps(gps);
                         }
                         else
@@ -2502,7 +2758,13 @@ namespace Psycho.TradeLanes
                             if (existingGps.Name.Contains(globalGps) == false)
                             {
                                 MyAPIGateway.Session.GPS.RemoveLocalGps(existingGps);
-                                var gps = MyAPIGateway.Session.GPS.Create(globalGps, $"{globalLaneIdent}\nFrom: {from}\nTo: {to}", translation, false, false);
+                                var gps = MyAPIGateway.Session.GPS.Create(
+                                    globalGps,
+                                    $"{globalLaneIdent}\nFrom: {from}\nTo: {to}",
+                                    translation,
+                                    false,
+                                    false
+                                );
                                 MyAPIGateway.Session.GPS.AddLocalGps(gps);
                             }
                         }
@@ -2517,17 +2779,29 @@ namespace Psycho.TradeLanes
                     {
                         if (string.IsNullOrEmpty(localGps) == false)
                         {
-                            var distance = Vector3D.Distance(MyAPIGateway.Session.Player.Character.WorldMatrix.Translation, translation);
+                            var distance = Vector3D.Distance(
+                                MyAPIGateway.Session.Player.Character.WorldMatrix.Translation,
+                                translation
+                            );
 
                             if (MathHelper.Floor(distance) <= TradeLaneHeadingMarkerDistance)
                             {
-                                var existingGps = MyAPIGateway.Session.GPS.GetGpsList(MyAPIGateway.Session.Player.IdentityId)
-                                    .FirstOrDefault(gps => gps.Description.Contains(localLaneIdent));
+                                var existingGps = MyAPIGateway
+                                    .Session.GPS.GetGpsList(MyAPIGateway.Session.Player.IdentityId)
+                                    .FirstOrDefault(gps =>
+                                        gps.Description.Contains(localLaneIdent)
+                                    );
                                 //.FirstOrDefault(gps => gps.Name == localGps);
 
                                 if (existingGps == null)
                                 {
-                                    var gps = MyAPIGateway.Session.GPS.Create(localGps, localLaneIdent, translation, true, false);
+                                    var gps = MyAPIGateway.Session.GPS.Create(
+                                        localGps,
+                                        localLaneIdent,
+                                        translation,
+                                        true,
+                                        false
+                                    );
                                     gps.GPSColor = Color.Gold.ToVector4();
                                     MyAPIGateway.Session.GPS.AddLocalGps(gps);
                                 }
@@ -2536,14 +2810,21 @@ namespace Psycho.TradeLanes
                                     if (existingGps.Name != localGps)
                                     {
                                         MyAPIGateway.Session.GPS.RemoveLocalGps(existingGps);
-                                        var gps = MyAPIGateway.Session.GPS.Create(localGps, $"{localLaneIdent}", translation, false, false);
+                                        var gps = MyAPIGateway.Session.GPS.Create(
+                                            localGps,
+                                            $"{localLaneIdent}",
+                                            translation,
+                                            false,
+                                            false
+                                        );
                                         MyAPIGateway.Session.GPS.AddLocalGps(gps);
                                     }
                                 }
                             }
                             else
                             {
-                                var existingGps = MyAPIGateway.Session.GPS.GetGpsList(MyAPIGateway.Session.Player.IdentityId)
+                                var existingGps = MyAPIGateway
+                                    .Session.GPS.GetGpsList(MyAPIGateway.Session.Player.IdentityId)
                                     .FirstOrDefault(gps => gps.Name == localGps);
 
                                 if (existingGps != null)
@@ -2555,7 +2836,8 @@ namespace Psycho.TradeLanes
                     }
                     else
                     {
-                        var existingGps = MyAPIGateway.Session.GPS.GetGpsList(MyAPIGateway.Session.Player.IdentityId)
+                        var existingGps = MyAPIGateway
+                            .Session.GPS.GetGpsList(MyAPIGateway.Session.Player.IdentityId)
                             .FirstOrDefault(gps => gps.Name == localGps);
                         //.FirstOrDefault(gps => (gps.Description.Contains(localLaneIdent)));
                         if (existingGps != null)
@@ -2567,7 +2849,8 @@ namespace Psycho.TradeLanes
             }
             else
             {
-                var existingGps = MyAPIGateway.Session.GPS.GetGpsList(MyAPIGateway.Session.Player.IdentityId)
+                var existingGps = MyAPIGateway
+                    .Session.GPS.GetGpsList(MyAPIGateway.Session.Player.IdentityId)
                     .FirstOrDefault(gps => gps.Name == localGps);
                 //.FirstOrDefault(gps => (gps.Name.Contains("Trade Lane") && gps.Name.Contains("Gate") && gps.Name.Contains("From") && gps.Name.Contains("To")));
                 if (existingGps != null)
@@ -2579,6 +2862,7 @@ namespace Psycho.TradeLanes
 
         float TargetDistanceDisplay = 0;
         float DockStageDistanceDisplay = 0;
+
         private void DockingHandler(MyEntity gate)
         {
             //foreach (var gate in LaneGates)
@@ -2653,24 +2937,44 @@ namespace Psycho.TradeLanes
 
                     //var targetWorldMatrix = MatrixD.CreateWorld(TargetLaneDummyLocation);
                     var targetWorldMatrix = LaneGates[LaneGates.Count - 1].WorldMatrix;
-                    var waitWorldMatrix = MatrixD.CreateWorld(Vector3D.Transform(DockDummyLocalMatrix, gate.WorldMatrix));
+                    var waitWorldMatrix = MatrixD.CreateWorld(
+                        Vector3D.Transform(DockDummyLocalMatrix, gate.WorldMatrix)
+                    );
                     Vector3D adjustedTargetPosition = targetWorldMatrix.Translation + offset;
-                    var distance = Vector3D.Distance(currentWorldMatrix.Translation, adjustedTargetPosition);
-                    var distanceToDockStagePos = Vector3D.Distance(currentWorldMatrix.Translation, waitWorldMatrix.Translation);
+                    var distance = Vector3D.Distance(
+                        currentWorldMatrix.Translation,
+                        adjustedTargetPosition
+                    );
+                    var distanceToDockStagePos = Vector3D.Distance(
+                        currentWorldMatrix.Translation,
+                        waitWorldMatrix.Translation
+                    );
                     switch (LaneDataDict[gate].GridMergeStage)
                     {
                         case 1:
                             //targetWorldMatrix = MatrixD.CreateWorld(Vector3D.Transform(TradeLane2_Dock_Dummy.Matrix.Translation, Lane2.WorldMatrix), Lane2.WorldMatrix.Forward, Lane2.WorldMatrix.Up);
                             //SetGridDirection(firstGrid, Vector3D.Transform(TradeLane2_Dummy.Matrix.Translation, Lane2.WorldMatrix), 0.8);
-                            targetWorldMatrix = MatrixD.CreateWorld(Vector3D.Transform(DockDummyLocalMatrix, gate.WorldMatrix));
+                            targetWorldMatrix = MatrixD.CreateWorld(
+                                Vector3D.Transform(DockDummyLocalMatrix, gate.WorldMatrix)
+                            );
                             adjustedTargetPosition = targetWorldMatrix.Translation + offset;
-                            distanceToDockStagePos = Vector3D.Distance(currentWorldMatrix.Translation, adjustedTargetPosition);
+                            distanceToDockStagePos = Vector3D.Distance(
+                                currentWorldMatrix.Translation,
+                                adjustedTargetPosition
+                            );
 
                             if (distanceToDockStagePos < DockPositionThreshold) // 125
                             {
-                                if (LaneDataDict[gate].GridDockFrame > 0 && --LaneDataDict[gate].GridDockFrame <= 0)
+                                if (
+                                    LaneDataDict[gate].GridDockFrame > 0
+                                    && --LaneDataDict[gate].GridDockFrame <= 0
+                                )
                                 {
-                                    TradeLaneNetwork.Notify(grid, $"{grid.DisplayName} | Request Granted", sender: "Trade Lane");
+                                    TradeLaneNetwork.Notify(
+                                        grid,
+                                        $"{grid.DisplayName} | Request Granted",
+                                        sender: "Trade Lane"
+                                    );
                                     LaneDataDict[gate].GridMergeStage = 2;
                                     LaneDataDict[gate].GridPrepFrame = 300;
                                     //LaneDataDict[gate] = gateData;
@@ -2689,13 +2993,21 @@ namespace Psycho.TradeLanes
                             //SetGridDirection(firstGrid, adjustedTargetPosition, 0.3);
                             //SetGridDirection(firstGrid, Vector3D.Transform(TradeLane2_Dummy.Matrix.Translation, Lane2.WorldMatrix), 0.8);
                             //targetWorldMatrix = MatrixD.CreateWorld(Vector3D.Transform(PrepDummyLocalMatrix, gate.WorldMatrix));
-                            targetWorldMatrix = MatrixD.CreateWorld(Vector3D.Transform(PrepDummyLocalMatrix, gate.WorldMatrix));
+                            targetWorldMatrix = MatrixD.CreateWorld(
+                                Vector3D.Transform(PrepDummyLocalMatrix, gate.WorldMatrix)
+                            );
                             adjustedTargetPosition = targetWorldMatrix.Translation + offset;
-                            distanceToDockStagePos = Vector3D.Distance(currentWorldMatrix.Translation, adjustedTargetPosition);
+                            distanceToDockStagePos = Vector3D.Distance(
+                                currentWorldMatrix.Translation,
+                                adjustedTargetPosition
+                            );
 
                             if (distanceToDockStagePos < DockPositionThreshold)
                             {
-                                if (LaneDataDict[gate].GridPrepFrame > 0 && --LaneDataDict[gate].GridPrepFrame <= 0)
+                                if (
+                                    LaneDataDict[gate].GridPrepFrame > 0
+                                    && --LaneDataDict[gate].GridPrepFrame <= 0
+                                )
                                 {
                                     LaneDataDict[gate].GridMergeStage = 3;
                                     LaneDataDict[gate].GridPrepFrame = 300;
@@ -2704,7 +3016,10 @@ namespace Psycho.TradeLanes
                                     //SpawnSoundEmitter(gate, "ShipPrototechJumpDriveJumpIn", ref ShipSoundEmitter, 0.02f);
                                     PlayGateEffect(gate, grid, GateEffectKind.StageChange);
                                     OverrideThrusters(grid, Vector3D.Zero, true);
-                                    InstructShipSystems(grid, CustomGridLogic.ShipSystem.TradeLaneMergeOnto);
+                                    InstructShipSystems(
+                                        grid,
+                                        CustomGridLogic.ShipSystem.TradeLaneMergeOnto
+                                    );
                                     //TradeLaneSoundEmitter = SpawnSoundEffects(MyAPIGateway.Session.Player.Character as IMyEntity, "ShipJumpDriveCharging", 1f);
                                     //InstructShipSystems(grid, CustomGridLogic.ShipSystem.TradeLaneMergeOnto);
                                 }
@@ -2719,8 +3034,15 @@ namespace Psycho.TradeLanes
                             // The ship takes the trip from here
                             var exitGate = LaneGates[LaneGates.Count - 1];
                             var arrivalBox = GateBoundingBox;
-                            arrivalBox.Center = Vector3D.Transform(GateDummyLocalMatrix, exitGate.WorldMatrix);
-                            gridLogic.EnterLane(exitGate.WorldMatrix, arrivalBox, SuperluminalSpeed);
+                            arrivalBox.Center = Vector3D.Transform(
+                                GateDummyLocalMatrix,
+                                exitGate.WorldMatrix
+                            );
+                            gridLogic.EnterLane(
+                                exitGate.WorldMatrix,
+                                arrivalBox,
+                                SuperluminalSpeed
+                            );
                             /*
                             var pointOffset = WarpPoint(grid, gate.WorldMatrix.Forward, 0f);
                             ShipParticles = SpawnParticleEffectsOnto(grid as MyEntity, "WarpY", flippedMatrix, pointOffset);
@@ -2763,11 +3085,19 @@ namespace Psycho.TradeLanes
 
                     if (LaneDataDict[gate].GridMergeStage > 0)
                     {
-                        var travelDirection = Vector3D.Normalize(LaneGates[LaneGates.Count - 1].WorldMatrix.Translation - currentWorldMatrix.Translation);
+                        var travelDirection = Vector3D.Normalize(
+                            LaneGates[LaneGates.Count - 1].WorldMatrix.Translation
+                                - currentWorldMatrix.Translation
+                        );
                         //var DockWorldMatrix = gate.WorldMatrix;
                         SetGridAngle(grid, gate, adjustedTargetPosition, 0.5);
                         //EaseIntoPosition(grid, vesselWorldMatrix.Translation, adjustedTargetPosition, MathHelper.Clamp((1 * (distance/100)), 0.005f, 0.01f)); // Adjust easing factor as needed
-                        EaseIntoPosition(grid, currentWorldMatrix.Translation, adjustedTargetPosition, MathHelper.Clamp((1 * (distance/100)), 0.005f, 0.01f)); // Adjust easing factor as needed
+                        EaseIntoPosition(
+                            grid,
+                            currentWorldMatrix.Translation,
+                            adjustedTargetPosition,
+                            MathHelper.Clamp((1 * (distance / 100)), 0.005f, 0.01f)
+                        ); // Adjust easing factor as needed
 
                         //MyAPIGateway.Utilities.ShowNotification($"Stage: {LaneDataDict[gate].GridMergeStage} | Distance: {MathHelper.RoundOn2((float)distance)}", 16);
 
@@ -2775,11 +3105,17 @@ namespace Psycho.TradeLanes
                         if (DistanceUpdateFrame > 0 && --DistanceUpdateFrame <= 0)
                         {
                             TargetDistanceDisplay = MathHelper.RoundOn2((float)distance);
-                            DockStageDistanceDisplay = MathHelper.RoundOn2((float)distanceToDockStagePos);
+                            DockStageDistanceDisplay = MathHelper.RoundOn2(
+                                (float)distanceToDockStagePos
+                            );
                             DistanceUpdateFrame = DistanceUpdateInterval;
                         }
 
-                        TradeLaneNetwork.Notify(grid, $"Docking Stage: {LaneDataDict[gate].GridMergeStage} ({TradeLaneNetwork.Km(DockStageDistanceDisplay)}) | Distance: {TradeLaneNetwork.Km(TargetDistanceDisplay)}", 16);
+                        TradeLaneNetwork.Notify(
+                            grid,
+                            $"Docking Stage: {LaneDataDict[gate].GridMergeStage} ({TradeLaneNetwork.Km(DockStageDistanceDisplay)}) | Distance: {TradeLaneNetwork.Km(TargetDistanceDisplay)}",
+                            16
+                        );
                     }
                 }
             }
@@ -2789,10 +3125,18 @@ namespace Psycho.TradeLanes
                     return;
 
                 //var grid = DetectBox(ref gateData.DetectBox);
-                DetectBoundingBox.Center = Vector3D.Transform(DetectDummyLocalMatrix, gate.WorldMatrix);
-                var dummyMatrix = MatrixD.CreateWorld(Vector3D.Transform(DetectDummyLocalMatrix, gate.WorldMatrix));
+                DetectBoundingBox.Center = Vector3D.Transform(
+                    DetectDummyLocalMatrix,
+                    gate.WorldMatrix
+                );
+                var dummyMatrix = MatrixD.CreateWorld(
+                    Vector3D.Transform(DetectDummyLocalMatrix, gate.WorldMatrix)
+                );
                 var laneMatrix = gate.WorldMatrix;
-                Quaternion.CreateFromRotationMatrix(ref laneMatrix, out DetectBoundingBox.Orientation);
+                Quaternion.CreateFromRotationMatrix(
+                    ref laneMatrix,
+                    out DetectBoundingBox.Orientation
+                );
 
                 var grid = GetGridInTriggerBox(ref DetectBoundingBox, GridIgnore);
                 /*
@@ -2847,7 +3191,11 @@ namespace Psycho.TradeLanes
                     if (IsDockingAnywhere(grid))
                         return;
 
-                    TradeLaneNetwork.Notify(grid, "Trade Lane | Request Docking", sender: grid.DisplayName);
+                    TradeLaneNetwork.Notify(
+                        grid,
+                        "Trade Lane | Request Docking",
+                        sender: grid.DisplayName
+                    );
                     TargetDistanceDisplay = 0;
                     DockStageDistanceDisplay = 0;
                     DistanceUpdateFrame = DistanceUpdateInterval;
@@ -2860,7 +3208,10 @@ namespace Psycho.TradeLanes
                     //SpawnSoundEmitter(MyAPIGateway.Session.Player.Character as IMyEntity, "BlockGravityGen", ref TradeLaneSoundEmitter, 5f);
                     //SpawnSoundEmitter(gate, "BlockSafeZone", ref ShipSoundEmitter, 1f);
                     PlayGateEffect(gate, grid, GateEffectKind.RequestDocking);
-                    InstructShipSystems(LaneDataDict[gate].GridInWaitingLine, CustomGridLogic.ShipSystem.RequestDocking);
+                    InstructShipSystems(
+                        LaneDataDict[gate].GridInWaitingLine,
+                        CustomGridLogic.ShipSystem.RequestDocking
+                    );
                     //ResetParticleEffects(GateParticles[gate]);
                     //StopSoundEmitter(TradeLaneSoundEmitter);
                     if (ShipParticles == null)
@@ -2922,7 +3273,7 @@ namespace Psycho.TradeLanes
                     continue;
                 */
                 //if (key.ToLower().Contains("tlid"))
-                    //MyAPIGateway.Utilities.ShowMessage("TL", $"ReadCustomData: {key} = {line}");
+                //MyAPIGateway.Utilities.ShowMessage("TL", $"ReadCustomData: {key} = {line}");
 
                 //if (line.ToLower().Contains(key) && (line.Contains(":") || line.Contains("=")))
                 if (line.ToLower().Contains(key) && line.Contains(separator))
@@ -2949,13 +3300,22 @@ namespace Psycho.TradeLanes
             //safeZone.Render.Color = Color.Blue; // Example: Change the color to blue
         }
 
-        private void WriteCustomData(ref string data, string key, string value, string separator = "=")
+        private void WriteCustomData(
+            ref string data,
+            string key,
+            string value,
+            string separator = "="
+        )
         {
             //data = key.Trim() + separator.Trim() + value.Trim() + "\n\n" + data;
             data = key.Trim() + separator.Trim() + value.Trim() + "\n";
         }
 
-        private void GateCountHandler(ref List<MyEntity> gates, ref List<Vector3D> points, int gatePart = 0)
+        private void GateCountHandler(
+            ref List<MyEntity> gates,
+            ref List<Vector3D> points,
+            int gatePart = 0
+        )
         {
             // Create or delete entities (gates) for the amount of gate points as needed.
             if (gates.Count < points.Count)
@@ -2978,7 +3338,11 @@ namespace Psycho.TradeLanes
                                 {
                                     //RingParticles = SpawnParticleEffectsOnto(ent, RingActivationAndIdleParticleName, MatrixD.Identity);
                                     if (MyAPIGateway.Utilities.IsDedicated == false)
-                                        GateParticles[ent] = SpawnParticleEffectsOnto(ent, RingActivationAndIdleParticleName, MatrixD.Identity);
+                                        GateParticles[ent] = SpawnParticleEffectsOnto(
+                                            ent,
+                                            RingActivationAndIdleParticleName,
+                                            MatrixD.Identity
+                                        );
                                 }
                                 //GateParticles.Add(RingParticles);
 
@@ -3044,14 +3408,23 @@ namespace Psycho.TradeLanes
             }
         }
 
-        void UpdateEmissive(MyEntity ent, Color color, float strength = 1f, string emissive = "Emissive")
+        void UpdateEmissive(
+            MyEntity ent,
+            Color color,
+            float strength = 1f,
+            string emissive = "Emissive"
+        )
         {
             //Color color = Color.Red;
             //float strength = 1f;
             ent.SetEmissiveParts(emissive, color, strength);
         }
 
-        private MyEntity3DSoundEmitter SpawnSound(IMyEntity parent, string soundId, float volumeMult = 1)
+        private MyEntity3DSoundEmitter SpawnSound(
+            IMyEntity parent,
+            string soundId,
+            float volumeMult = 1
+        )
         {
             MyEntity3DSoundEmitter sound = null;
             if (sound == null)
@@ -3078,7 +3451,9 @@ namespace Psycho.TradeLanes
             if (Block.CustomData.Contains("TradeLaneRings:"))
             {
                 //Block.CustomData = Block.CustomData.Replace("TradeLaneRings:", "");
-                var count = int.Parse(Block.CustomData.Substring(Block.CustomData.LastIndexOf(':') + 1));
+                var count = int.Parse(
+                    Block.CustomData.Substring(Block.CustomData.LastIndexOf(':') + 1)
+                );
                 if (count > 0)
                 {
                     GateCount = count;
@@ -3086,7 +3461,12 @@ namespace Psycho.TradeLanes
             }
         }
 
-        private void AddPointsBetweenGates(Vector3D startPosition, Vector3D endPosition, ref List<Vector3D> points, int segmentCount)
+        private void AddPointsBetweenGates(
+            Vector3D startPosition,
+            Vector3D endPosition,
+            ref List<Vector3D> points,
+            int segmentCount
+        )
         {
             if (points == null)
                 return;
@@ -3108,7 +3488,12 @@ namespace Psycho.TradeLanes
 
         //private void AddPointsBetweenGates(IMyTerminalBlock block, IMyTerminalBlock targetBlock, double interval = 50.0)
         //private void AddPointsBetweenGates(MyEntity block, MyEntity targetBlock, ref List<Vector3D> points, double interval = 50.0)
-        private void AddPointsBetweenGates(Vector3D startPosition, Vector3D endPosition, ref List<Vector3D> points, double interval = 50.0)
+        private void AddPointsBetweenGates(
+            Vector3D startPosition,
+            Vector3D endPosition,
+            ref List<Vector3D> points,
+            double interval = 50.0
+        )
         {
             if (points == null)
                 return;
@@ -3169,7 +3554,9 @@ namespace Psycho.TradeLanes
             if (dummy == null)
                 return;
 
-            var dummyMatrix = MatrixD.CreateWorld(Vector3D.Transform(dummy.Matrix.Translation, gate.WorldMatrix));
+            var dummyMatrix = MatrixD.CreateWorld(
+                Vector3D.Transform(dummy.Matrix.Translation, gate.WorldMatrix)
+            );
             var laneMatrix = gate.WorldMatrix;
             Quaternion.CreateFromRotationMatrix(ref laneMatrix, out obb.Orientation);
             obb.Center = dummyMatrix.Translation;
@@ -3180,11 +3567,11 @@ namespace Psycho.TradeLanes
         {
             var shipControllers = new List<IMyShipController>();
 
-            // Ensure the grid is valid  
+            // Ensure the grid is valid
             if (grid == null)
                 return shipControllers;
 
-            // Iterate through all blocks on the grid  
+            // Iterate through all blocks on the grid
             var fatBlocks = grid.GetFatBlocks<IMyCubeBlock>();
             foreach (var block in fatBlocks)
             {
@@ -3266,13 +3653,17 @@ namespace Psycho.TradeLanes
             {
                 foreach (var controller in shipControllers)
                 {
-                    if (controller.IsMainCockpit || controller.IsUnderControl || controller.IsAutopilotControlled)
+                    if (
+                        controller.IsMainCockpit
+                        || controller.IsUnderControl
+                        || controller.IsAutopilotControlled
+                    )
                     {
                         return controller; // Return the main cockpit if found
                     }
                 }
             }
-            else if(shipControllers.Count == 1)
+            else if (shipControllers.Count == 1)
             {
                 return shipControllers.FirstOrDefault();
             }
@@ -3304,7 +3695,6 @@ namespace Psycho.TradeLanes
             return shipControllers.FirstOrDefault();
         }
 
-
         private bool HasValidController(IMyCubeGrid grid)
         {
             if (grid == null)
@@ -3329,7 +3719,11 @@ namespace Psycho.TradeLanes
             {
                 foreach (var controller in shipControllers)
                 {
-                    if (controller.IsMainCockpit || controller.IsUnderControl || controller.IsAutopilotControlled)
+                    if (
+                        controller.IsMainCockpit
+                        || controller.IsUnderControl
+                        || controller.IsAutopilotControlled
+                    )
                     {
                         return true; // Return the main cockpit if found
                     }
@@ -3363,7 +3757,6 @@ namespace Psycho.TradeLanes
 
             return false;
         }
-
 
         private bool CheckController(IMyCubeGrid grid)
         {
@@ -3405,9 +3798,11 @@ namespace Psycho.TradeLanes
         {
             dummyName = dummyName.Replace("dummy_", "");
 
-            if (ent == null) return null;
+            if (ent == null)
+                return null;
             var model = ent.Model as IMyModel;
-            if (model == null) return null;
+            if (model == null)
+                return null;
             // Create a dictionary to store the dummies
             IDictionary<string, IMyModelDummy> dummies = new Dictionary<string, IMyModelDummy>();
 
@@ -3428,9 +3823,11 @@ namespace Psycho.TradeLanes
         {
             dummyName = dummyName.Replace("dummy_", "");
 
-            if (ent == null) return null;
+            if (ent == null)
+                return null;
             var model = ent.Model as IMyModel;
-            if (model == null) return null;
+            if (model == null)
+                return null;
             // Create a dictionary to store the dummies
             IDictionary<string, IMyModelDummy> dummies = new Dictionary<string, IMyModelDummy>();
 
@@ -3455,7 +3852,13 @@ namespace Psycho.TradeLanes
             return null; // Return null if the dummy is not found
         }
 
-        public bool GetDummies(MyEntity entity, ref IMyModelDummy detect, ref IMyModelDummy dock, ref IMyModelDummy prep, ref IMyModelDummy gate)
+        public bool GetDummies(
+            MyEntity entity,
+            ref IMyModelDummy detect,
+            ref IMyModelDummy dock,
+            ref IMyModelDummy prep,
+            ref IMyModelDummy gate
+        )
         {
             try
             {
@@ -3508,7 +3911,6 @@ namespace Psycho.TradeLanes
             }
             catch (Exception e)
             {
-
                 MyAPIGateway.Utilities.ShowMessage("BL.cs PrepSockets(): ", e.Message);
             }
 
@@ -3579,12 +3981,12 @@ namespace Psycho.TradeLanes
 
                     MatrixD parentWorldMatrix = parent.WorldMatrix; // Store the value of the parent's WorldMatrix in a local variable.
 
-                    // Fix for CS1503: Argument 1: cannot convert from 'ref VRageMath.MatrixD' to 'ref VRageMath.Matrix'  
-                    // The issue occurs because the method `SetLocalMatrix` expects a `ref Matrix` parameter, but `parentWorldMatrix` is of type `MatrixD`.  
-                    // To fix this, we need to convert `MatrixD` to `Matrix` before passing it to the method.  
+                    // Fix for CS1503: Argument 1: cannot convert from 'ref VRageMath.MatrixD' to 'ref VRageMath.Matrix'
+                    // The issue occurs because the method `SetLocalMatrix` expects a `ref Matrix` parameter, but `parentWorldMatrix` is of type `MatrixD`.
+                    // To fix this, we need to convert `MatrixD` to `Matrix` before passing it to the method.
 
-                    Matrix parentWorldMatrixAsMatrix = (Matrix)parentWorldMatrix; // Convert MatrixD to Matrix  
-                    ent.PositionComp.SetLocalMatrix(ref parentWorldMatrixAsMatrix); // Pass the converted variable by reference  
+                    Matrix parentWorldMatrixAsMatrix = (Matrix)parentWorldMatrix; // Convert MatrixD to Matrix
+                    ent.PositionComp.SetLocalMatrix(ref parentWorldMatrixAsMatrix); // Pass the converted variable by reference
 
                     MatrixD parentWorldMatrixForSetWorld = parent.WorldMatrix; // Store the value of the parent's WorldMatrix in another local variable.
                     ent.PositionComp.SetWorldMatrix(ref parentWorldMatrixForSetWorld); // Pass the local variable by reference.
@@ -3613,16 +4015,21 @@ namespace Psycho.TradeLanes
                 return;
             }
 
-            // Convert MatrixD to Matrix for compatibility with SetLocalMatrix  
-            Matrix localMatrix = (Matrix)child.WorldMatrix * Matrix.Invert((Matrix)parent.WorldMatrix);
+            // Convert MatrixD to Matrix for compatibility with SetLocalMatrix
+            Matrix localMatrix =
+                (Matrix)child.WorldMatrix * Matrix.Invert((Matrix)parent.WorldMatrix);
 
-            // Set the child's local matrix to maintain its position and orientation relative to the parent  
+            // Set the child's local matrix to maintain its position and orientation relative to the parent
             child.PositionComp.SetLocalMatrix(ref localMatrix, parent.PositionComp.WorldMatrixRef);
 
             //MyAPIGateway.Utilities.ShowMessage("Parenting", $"Entity {child.DisplayName} is now parented to {parent.DisplayName}.");
         }
 
-        private IMyRadioAntenna GetAntenna(IMyCubeGrid grid, IMyRadioAntenna antenna1 = null, IMyRadioAntenna antenna2 = null)
+        private IMyRadioAntenna GetAntenna(
+            IMyCubeGrid grid,
+            IMyRadioAntenna antenna1 = null,
+            IMyRadioAntenna antenna2 = null
+        )
         {
             try
             {
@@ -3660,7 +4067,12 @@ namespace Psycho.TradeLanes
             return null;
         }
 
-        private IMyRadioAntenna GetAntennaInDirection(IMyCubeGrid grid, IMyTerminalBlock referenceBlock, Vector3D direction, double maxDistance = 100.0)
+        private IMyRadioAntenna GetAntennaInDirection(
+            IMyCubeGrid grid,
+            IMyTerminalBlock referenceBlock,
+            Vector3D direction,
+            double maxDistance = 100.0
+        )
         {
             try
             {
@@ -3686,10 +4098,15 @@ namespace Psycho.TradeLanes
                         // Calculate the vector from the reference block to the antenna
                         Vector3D antennaPosition = antenna.WorldMatrix.Translation;
                         Vector3D referencePosition = referenceBlock.WorldMatrix.Translation;
-                        Vector3D toAntenna = Vector3D.Normalize(antennaPosition - referencePosition);
+                        Vector3D toAntenna = Vector3D.Normalize(
+                            antennaPosition - referencePosition
+                        );
 
                         // Check if the antenna is in the specified direction and within the max distance
-                        if (Vector3D.Dot(toAntenna, direction) > 0.99 && Vector3D.Distance(referencePosition, antennaPosition) <= maxDistance)
+                        if (
+                            Vector3D.Dot(toAntenna, direction) > 0.99
+                            && Vector3D.Distance(referencePosition, antennaPosition) <= maxDistance
+                        )
                         {
                             antennas.Add(antenna);
                         }
@@ -3731,7 +4148,11 @@ namespace Psycho.TradeLanes
             return speed;
         }
 
-        private double CalculateSpeed(Vector3D currentPosition, Vector3D previousPosition, double timeElapsed)
+        private double CalculateSpeed(
+            Vector3D currentPosition,
+            Vector3D previousPosition,
+            double timeElapsed
+        )
         {
             if (timeElapsed <= 0)
                 return 0;
@@ -3796,7 +4217,10 @@ namespace Psycho.TradeLanes
             Vector3D forwardDirection = Vector3D.Normalize(velocity);
 
             // Calculate the start of the bounding box in the direction of the velocity
-            Vector3D warpPoint = gridBoundingBox.Center - (forwardDirection * gridBoundingBox.HalfExtents.Length()) + (forwardDirection * offset);
+            Vector3D warpPoint =
+                gridBoundingBox.Center
+                - (forwardDirection * gridBoundingBox.HalfExtents.Length())
+                + (forwardDirection * offset);
 
             return warpPoint;
         }
@@ -3817,7 +4241,10 @@ namespace Psycho.TradeLanes
             Vector3D forwardDirection = direction;
 
             // Calculate the start of the bounding box in the direction of the velocity
-            Vector3D warpPoint = gridBoundingBox.Center - (forwardDirection * gridBoundingBox.HalfExtents.Length()) + (forwardDirection * offset);
+            Vector3D warpPoint =
+                gridBoundingBox.Center
+                - (forwardDirection * gridBoundingBox.HalfExtents.Length())
+                + (forwardDirection * offset);
 
             return warpPoint;
         }
@@ -3835,12 +4262,16 @@ namespace Psycho.TradeLanes
 
             // Calculate the half-extent in the supplied direction
             Vector3D halfExtent = gridBoundingBox.HalfExtents;
-            double halfExtentInDirection = Math.Abs(Vector3D.Dot(normalizedDirection, Vector3D.Right) * halfExtent.X) +
-                                           Math.Abs(Vector3D.Dot(normalizedDirection, Vector3D.Up) * halfExtent.Y) +
-                                           Math.Abs(Vector3D.Dot(normalizedDirection, Vector3D.Forward) * halfExtent.Z);
+            double halfExtentInDirection =
+                Math.Abs(Vector3D.Dot(normalizedDirection, Vector3D.Right) * halfExtent.X)
+                + Math.Abs(Vector3D.Dot(normalizedDirection, Vector3D.Up) * halfExtent.Y)
+                + Math.Abs(Vector3D.Dot(normalizedDirection, Vector3D.Forward) * halfExtent.Z);
 
             // Calculate the warp point at the start of the bounding box in the supplied direction
-            Vector3D warpPoint = gridBoundingBox.Center - (normalizedDirection * halfExtentInDirection) + (normalizedDirection * offset);
+            Vector3D warpPoint =
+                gridBoundingBox.Center
+                - (normalizedDirection * halfExtentInDirection)
+                + (normalizedDirection * offset);
 
             return warpPoint;
         }
@@ -3848,8 +4279,13 @@ namespace Psycho.TradeLanes
         #endregion
 
         #region PARTICLE EFFECTS
-        
-        public MyParticleEffect SpawnParticleEffects(MyCubeGrid grid, string subtypeId, MatrixD localMatrix, uint parentId = uint.MaxValue)
+
+        public MyParticleEffect SpawnParticleEffects(
+            MyCubeGrid grid,
+            string subtypeId,
+            MatrixD localMatrix,
+            uint parentId = uint.MaxValue
+        )
         {
             /*
                 if (grid == null)
@@ -3876,7 +4312,11 @@ namespace Psycho.TradeLanes
             return null;
         }
 
-        public MyParticleEffect SpawnParticleEffectsOnto(MyEntity parent, string subtypeId, MatrixD localMatrix)
+        public MyParticleEffect SpawnParticleEffectsOnto(
+            MyEntity parent,
+            string subtypeId,
+            MatrixD localMatrix
+        )
         {
             if (DisableParticleEffects)
                 return null;
@@ -3898,19 +4338,35 @@ namespace Psycho.TradeLanes
                 Vector3D boundingBoxCenter = parentBoundingBox.Center;
 
                 // Transform the center to the parent's local space
-                Vector3D localBoundingBoxCenter = Vector3D.Transform(boundingBoxCenter, parent.PositionComp.WorldMatrixInvScaled);
+                Vector3D localBoundingBoxCenter = Vector3D.Transform(
+                    boundingBoxCenter,
+                    parent.PositionComp.WorldMatrixInvScaled
+                );
 
                 // Set the localMatrix.Translation to the local bounding box center
                 localMatrix.Translation = localBoundingBoxCenter;
             }
 
-            if (!MyParticlesManager.TryCreateParticleEffect(subtypeId, ref localMatrix, ref worldPos, parentId, out effect))
+            if (
+                !MyParticlesManager.TryCreateParticleEffect(
+                    subtypeId,
+                    ref localMatrix,
+                    ref worldPos,
+                    parentId,
+                    out effect
+                )
+            )
                 return effect;
             //effect.UserScale = 0.1f;
             return effect;
         }
 
-        public MyParticleEffect SpawnParticleEffects(MyEntity parent, string subtypeId, MatrixD localMatrix, Vector3D worldTranslation)
+        public MyParticleEffect SpawnParticleEffects(
+            MyEntity parent,
+            string subtypeId,
+            MatrixD localMatrix,
+            Vector3D worldTranslation
+        )
         {
             if (DisableParticleEffects)
                 return null;
@@ -3932,19 +4388,35 @@ namespace Psycho.TradeLanes
                 Vector3D boundingBoxCenter = parentBoundingBox.Center;
 
                 // Transform the center to the parent's local space
-                Vector3D localBoundingBoxCenter = Vector3D.Transform(boundingBoxCenter, parent.PositionComp.WorldMatrixInvScaled);
+                Vector3D localBoundingBoxCenter = Vector3D.Transform(
+                    boundingBoxCenter,
+                    parent.PositionComp.WorldMatrixInvScaled
+                );
 
                 // Set the localMatrix.Translation to the local bounding box center
                 localMatrix.Translation = localBoundingBoxCenter;
             }
 
-            if (!MyParticlesManager.TryCreateParticleEffect(subtypeId, ref localMatrix, ref worldPos, parentId, out effect))
+            if (
+                !MyParticlesManager.TryCreateParticleEffect(
+                    subtypeId,
+                    ref localMatrix,
+                    ref worldPos,
+                    parentId,
+                    out effect
+                )
+            )
                 return effect;
             //effect.UserScale = 0.1f;
             return effect;
         }
 
-        public MyParticleEffect SpawnParticleEffectsOnto(MyEntity parent, string subtypeId, MatrixD localMatrix, Vector3D offset)
+        public MyParticleEffect SpawnParticleEffectsOnto(
+            MyEntity parent,
+            string subtypeId,
+            MatrixD localMatrix,
+            Vector3D offset
+        )
         {
             //MyAPIGateway.Utilities.ShowNotification("TL: Spawn Particles 2");
             //MatrixD worldMatrix = localMatrix * parent.WorldMatrix;
@@ -3963,19 +4435,34 @@ namespace Psycho.TradeLanes
                 Vector3D boundingBoxCenter = parentBoundingBox.Center;
 
                 // Transform the center to the parent's local space
-                Vector3D localBoundingBoxCenter = Vector3D.Transform(offset, parent.PositionComp.WorldMatrixInvScaled);
+                Vector3D localBoundingBoxCenter = Vector3D.Transform(
+                    offset,
+                    parent.PositionComp.WorldMatrixInvScaled
+                );
 
                 // Set the localMatrix.Translation to the local bounding box center
                 localMatrix.Translation = localBoundingBoxCenter;
             }
 
-            if (!MyParticlesManager.TryCreateParticleEffect(subtypeId, ref localMatrix, ref worldPos, parentId, out effect))
+            if (
+                !MyParticlesManager.TryCreateParticleEffect(
+                    subtypeId,
+                    ref localMatrix,
+                    ref worldPos,
+                    parentId,
+                    out effect
+                )
+            )
                 return null;
             //effect.UserScale = 0.1f;
             return effect;
         }
 
-        public MyParticleEffect SpawnParticleEffects(MyEntity parent, string subtypeId, MatrixD localMatrix)
+        public MyParticleEffect SpawnParticleEffects(
+            MyEntity parent,
+            string subtypeId,
+            MatrixD localMatrix
+        )
         {
             MyAPIGateway.Utilities.ShowMessage("TL", "Spawn Particles 1");
             //MatrixD worldMatrix = localMatrix * parent.WorldMatrix;
@@ -3984,7 +4471,15 @@ namespace Psycho.TradeLanes
             Vector3D worldPos = parent.WorldMatrix.Translation;
             //uint parentId = parent.Render.GetRenderObjectID();
             uint parentId = uint.MaxValue;
-            if (!MyParticlesManager.TryCreateParticleEffect(subtypeId, ref localMatrix, ref worldPos, parentId, out effect))
+            if (
+                !MyParticlesManager.TryCreateParticleEffect(
+                    subtypeId,
+                    ref localMatrix,
+                    ref worldPos,
+                    parentId,
+                    out effect
+                )
+            )
                 return null;
             //effect.UserScale = 0.1f;
             return effect;
@@ -4076,7 +4571,12 @@ namespace Psycho.TradeLanes
 
         #region SOUND EMITTERS
 
-        public MyEntity3DSoundEmitter SpawnSoundFX(MyEntity parent, string soundId, float volume = 1, float distance = 500)
+        public MyEntity3DSoundEmitter SpawnSoundFX(
+            MyEntity parent,
+            string soundId,
+            float volume = 1,
+            float distance = 500
+        )
         {
             if (DisableSoundEffects)
                 return null;
@@ -4094,7 +4594,12 @@ namespace Psycho.TradeLanes
             return emitter;
         }
 
-        public void SpawnSoundEmitter(MyEntity parent, string soundId, ref MyEntity3DSoundEmitter emitter, float volume = 1)
+        public void SpawnSoundEmitter(
+            MyEntity parent,
+            string soundId,
+            ref MyEntity3DSoundEmitter emitter,
+            float volume = 1
+        )
         {
             //MyEntity3DSoundEmitter soundEmitter = null;
             //soundEmitter = new MyEntity3DSoundEmitter(parent as MyEntity);
@@ -4139,7 +4644,10 @@ namespace Psycho.TradeLanes
 
         #region TRIGGER BOX
 
-        internal static bool CheckIfGridIsInTriggerBox(ref MyOrientedBoundingBoxD box, MyCubeGrid grid)
+        internal static bool CheckIfGridIsInTriggerBox(
+            ref MyOrientedBoundingBoxD box,
+            MyCubeGrid grid
+        )
         {
             List<MyEntity> intersectingEntities = new List<MyEntity>();
 
@@ -4240,7 +4748,8 @@ namespace Psycho.TradeLanes
             // center, and the box also takes in the grid's origin plus its velocity
             var volume = entity.WorldVolume;
             double speed = entity.Physics != null ? entity.Physics.LinearVelocity.Length() : 0;
-            volume.Radius = 1.7321 * (volume.Radius + PruningMargin)
+            volume.Radius =
+                1.7321 * (volume.Radius + PruningMargin)
                 + Vector3D.Distance(entity.GetPosition(), volume.Center)
                 + PruningVelocityReach
                 + speed * PruningLagFrames / 60;
@@ -4264,7 +4773,8 @@ namespace Psycho.TradeLanes
             double boxRadius = box.HalfExtent.Length();
             double minX = box.Center.X - boxRadius - DampenersOffMaxRadius;
             double maxX = box.Center.X + boxRadius + DampenersOffMaxRadius;
-            int first = 0, end = DampenersOffGrids.Count;
+            int first = 0,
+                end = DampenersOffGrids.Count;
             while (first < end)
             {
                 int middle = (first + end) / 2;
@@ -4273,7 +4783,11 @@ namespace Psycho.TradeLanes
                 else
                     end = middle;
             }
-            for (int i = first; i < DampenersOffGrids.Count && DampenersOffGrids[i].Center.X <= maxX; i++)
+            for (
+                int i = first;
+                i < DampenersOffGrids.Count && DampenersOffGrids[i].Center.X <= maxX;
+                i++
+            )
             {
                 var grid = DampenersOffGrids[i];
                 double reach = grid.Radius + boxRadius;
@@ -4283,7 +4797,10 @@ namespace Psycho.TradeLanes
             return false;
         }
 
-        private MyCubeGrid GetGridInTriggerBox(ref MyOrientedBoundingBoxD box, List<MyCubeGrid> ignoreList)
+        private MyCubeGrid GetGridInTriggerBox(
+            ref MyOrientedBoundingBoxD box,
+            List<MyCubeGrid> ignoreList
+        )
         {
             if (!MayHoldDampenersOffGrid(ref box))
                 return null;
@@ -4338,7 +4855,11 @@ namespace Psycho.TradeLanes
             return null;
         }
 
-        private bool IsGridIntersectingDummy(IMyCubeGrid grid, IMyModelDummy dummy, MatrixD parentWorldMatrix)
+        private bool IsGridIntersectingDummy(
+            IMyCubeGrid grid,
+            IMyModelDummy dummy,
+            MatrixD parentWorldMatrix
+        )
         {
             if (grid == null || dummy == null)
                 return false;
@@ -4347,7 +4868,10 @@ namespace Psycho.TradeLanes
             Vector3D boundingBoxSize = new Vector3D(2.0, 2.0, 2.0); // Adjust size as needed
 
             // Get the dummy's world position
-            Vector3D dummyWorldPosition = Vector3D.Transform(dummy.Matrix.Translation, parentWorldMatrix);
+            Vector3D dummyWorldPosition = Vector3D.Transform(
+                dummy.Matrix.Translation,
+                parentWorldMatrix
+            );
 
             // Create a bounding box around the dummy's world position
             BoundingBoxD dummyBoundingBox = new BoundingBoxD(
@@ -4362,9 +4886,16 @@ namespace Psycho.TradeLanes
             return dummyBoundingBox.Intersects(gridBoundingBox);
         }
 
-        private bool CheckTriggerBox(IMyModelDummy dummy, MyEntity lane, ref MyOrientedBoundingBoxD box, MyCubeGrid grid)
+        private bool CheckTriggerBox(
+            IMyModelDummy dummy,
+            MyEntity lane,
+            ref MyOrientedBoundingBoxD box,
+            MyCubeGrid grid
+        )
         {
-            var dummyMatrix = MatrixD.CreateWorld(Vector3D.Transform(dummy.Matrix.Translation, lane.WorldMatrix));
+            var dummyMatrix = MatrixD.CreateWorld(
+                Vector3D.Transform(dummy.Matrix.Translation, lane.WorldMatrix)
+            );
             var laneMatrix = lane.WorldMatrix;
 
             Quaternion.CreateFromRotationMatrix(ref laneMatrix, out box.Orientation);
@@ -4400,7 +4931,10 @@ namespace Psycho.TradeLanes
             return false;
         }
 
-        private MyCubeGrid GetDriftingGridTriggerBox(ref MyOrientedBoundingBoxD box, MyCubeGrid target)
+        private MyCubeGrid GetDriftingGridTriggerBox(
+            ref MyOrientedBoundingBoxD box,
+            MyCubeGrid target
+        )
         {
             List<MyEntity> intersectingEntities = new List<MyEntity>();
 
@@ -4424,9 +4958,16 @@ namespace Psycho.TradeLanes
             return null;
         }
 
-        private MyCubeGrid TriggerBox(IMyModelDummy dummy, MyEntity lane, ref MyOrientedBoundingBoxD box, MyCubeGrid grid)
+        private MyCubeGrid TriggerBox(
+            IMyModelDummy dummy,
+            MyEntity lane,
+            ref MyOrientedBoundingBoxD box,
+            MyCubeGrid grid
+        )
         {
-            var dummyMatrix = MatrixD.CreateWorld(Vector3D.Transform(dummy.Matrix.Translation, lane.WorldMatrix));
+            var dummyMatrix = MatrixD.CreateWorld(
+                Vector3D.Transform(dummy.Matrix.Translation, lane.WorldMatrix)
+            );
             var laneMatrix = lane.WorldMatrix;
 
             Quaternion.CreateFromRotationMatrix(ref laneMatrix, out box.Orientation);
@@ -4462,9 +5003,15 @@ namespace Psycho.TradeLanes
             return null;
         }
 
-        private MyCubeGrid TriggerBox(IMyModelDummy dummy, MyEntity lane, ref MyOrientedBoundingBoxD box)
+        private MyCubeGrid TriggerBox(
+            IMyModelDummy dummy,
+            MyEntity lane,
+            ref MyOrientedBoundingBoxD box
+        )
         {
-            var dummyMatrix = MatrixD.CreateWorld(Vector3D.Transform(dummy.Matrix.Translation, lane.WorldMatrix));
+            var dummyMatrix = MatrixD.CreateWorld(
+                Vector3D.Transform(dummy.Matrix.Translation, lane.WorldMatrix)
+            );
             var laneMatrix = lane.WorldMatrix;
 
             Quaternion.CreateFromRotationMatrix(ref laneMatrix, out box.Orientation);
@@ -4504,7 +5051,12 @@ namespace Psycho.TradeLanes
 
         #region GAME WORLD INTERACTIONS
 
-        private void RotateGridTowardsTarget(IMyTerminalBlock block, IMyTerminalBlock targetBlock, bool inheritOrientation = false, double easingFactor = 0.1)
+        private void RotateGridTowardsTarget(
+            IMyTerminalBlock block,
+            IMyTerminalBlock targetBlock,
+            bool inheritOrientation = false,
+            double easingFactor = 0.1
+        )
         {
             if (block == null)
             {
@@ -4534,7 +5086,9 @@ namespace Psycho.TradeLanes
             Vector3D targetUpDirection = TargetBlock?.WorldMatrix.Up ?? Vector3D.Up; // Default to world up if no target block
 
             // If inheritOrientation is true, align the back and up directions
-            Vector3D forwardDirection = inheritOrientation ? -targetToGridDirection : targetToGridDirection;
+            Vector3D forwardDirection = inheritOrientation
+                ? -targetToGridDirection
+                : targetToGridDirection;
             Vector3D upDirection = inheritOrientation ? targetUpDirection : grid.WorldMatrix.Up;
 
             // Calculate the right direction using the cross product
@@ -4557,7 +5111,13 @@ namespace Psycho.TradeLanes
             grid.WorldMatrix = rotationMatrix;
         }
 
-        private void RotateGridTowardsTargetByBlockOrientationRefence(IMyTerminalBlock block, Vector3D targetBlockPosition, Vector3D targetGridPosition, Vector3D targetGridUp, bool inheritOrientation = false)
+        private void RotateGridTowardsTargetByBlockOrientationRefence(
+            IMyTerminalBlock block,
+            Vector3D targetBlockPosition,
+            Vector3D targetGridPosition,
+            Vector3D targetGridUp,
+            bool inheritOrientation = false
+        )
         {
             if (block == null)
             {
@@ -4616,12 +5176,13 @@ namespace Psycho.TradeLanes
                 blockGrid.WorldMatrix = blockGridWorldMatrix;
                 */
 
-
                 // Get the block's grid current world matrix
                 MatrixD blockGridWorldMatrix = blockGrid.WorldMatrix;
 
                 // Calculate the direction vector from the block's grid to the targetBlock
-                Vector3D directionToTarget = Vector3D.Normalize(targetGridPosition - blockGridWorldMatrix.Translation);
+                Vector3D directionToTarget = Vector3D.Normalize(
+                    targetGridPosition - blockGridWorldMatrix.Translation
+                );
 
                 // Set the Forward direction of the block's grid to face the targetBlock
                 blockGridWorldMatrix.Forward = directionToTarget;
@@ -4630,11 +5191,17 @@ namespace Psycho.TradeLanes
                 blockGridWorldMatrix.Up = targetGridUp;
 
                 // Recalculate the Right direction to ensure orthogonality
-                blockGridWorldMatrix.Right = Vector3D.Cross(blockGridWorldMatrix.Forward, blockGridWorldMatrix.Up);
+                blockGridWorldMatrix.Right = Vector3D.Cross(
+                    blockGridWorldMatrix.Forward,
+                    blockGridWorldMatrix.Up
+                );
                 blockGridWorldMatrix.Right = Vector3D.Normalize(blockGridWorldMatrix.Right);
 
                 // Recalculate the Up direction to ensure orthogonality
-                blockGridWorldMatrix.Up = Vector3D.Cross(blockGridWorldMatrix.Right, blockGridWorldMatrix.Forward);
+                blockGridWorldMatrix.Up = Vector3D.Cross(
+                    blockGridWorldMatrix.Right,
+                    blockGridWorldMatrix.Forward
+                );
 
                 // Preserve the block grid's current position
                 blockGridWorldMatrix.Translation = blockGrid.WorldMatrix.Translation;
@@ -4657,7 +5224,9 @@ namespace Psycho.TradeLanes
                 Vector3D targetUpDirection = targetGridUp;
 
                 // If inheritOrientation is true, align the back and up directions
-                Vector3D forwardDirection = inheritOrientation ? targetToGridDirection : -targetToGridDirection;
+                Vector3D forwardDirection = inheritOrientation
+                    ? targetToGridDirection
+                    : -targetToGridDirection;
                 Vector3D upDirection = inheritOrientation ? targetUpDirection : grid.WorldMatrix.Up;
 
                 // Calculate the right direction using the cross product
@@ -4713,7 +5282,11 @@ namespace Psycho.TradeLanes
             grid.WorldMatrix = newWorldMatrix;
         }
 
-        internal static void SetGridDirectionzzz(MyCubeGrid grid, MatrixD targetMatrix, float easingFactor = 0.1f)
+        internal static void SetGridDirectionzzz(
+            MyCubeGrid grid,
+            MatrixD targetMatrix,
+            float easingFactor = 0.1f
+        )
         {
             if (grid == null || grid.Physics == null || !grid.Physics.Enabled)
                 return;
@@ -4743,7 +5316,9 @@ namespace Psycho.TradeLanes
             rotationAxis = Vector3D.Normalize(rotationAxis);
 
             // Calculate the angle between the current and target directions
-            double angle = Math.Acos(MathHelper.Clamp(Vector3D.Dot(currentForward, targetDirection), -1.0, 1.0));
+            double angle = Math.Acos(
+                MathHelper.Clamp(Vector3D.Dot(currentForward, targetDirection), -1.0, 1.0)
+            );
 
             // If the angle is very small, stop angular velocity
             if (angle < 0.002)
@@ -4767,7 +5342,12 @@ namespace Psycho.TradeLanes
             grid.Physics.AngularVelocity = angularVelocity;
         }
 
-        private void SetGridDirectionLASTWORKING(MyCubeGrid grid, Vector3D targetDirection, Vector2 offset, double easingFactor = 0.1)
+        private void SetGridDirectionLASTWORKING(
+            MyCubeGrid grid,
+            Vector3D targetDirection,
+            Vector2 offset,
+            double easingFactor = 0.1
+        )
         {
             if (grid == null)
                 return;
@@ -4787,7 +5367,11 @@ namespace Psycho.TradeLanes
                 currentForwardDirection = controller.WorldMatrix.Forward;
 
             // Interpolate between the current forward direction and the target direction
-            Vector3D easedDirection = Vector3D.Lerp(currentForwardDirection, normalizedTargetDirection, easingFactor);
+            Vector3D easedDirection = Vector3D.Lerp(
+                currentForwardDirection,
+                normalizedTargetDirection,
+                easingFactor
+            );
             easedDirection = Vector3D.Normalize(easedDirection); // Ensure the result is normalized
 
             // Get the grid's current up direction
@@ -4826,7 +5410,12 @@ namespace Psycho.TradeLanes
             //grid.Teleport(newWorldMatrix);
         }
 
-        private void SetGridDirection3(MyCubeGrid grid, Vector3D targetDirection, Vector2 offset, double easingFactor = 0.1)
+        private void SetGridDirection3(
+            MyCubeGrid grid,
+            Vector3D targetDirection,
+            Vector2 offset,
+            double easingFactor = 0.1
+        )
         {
             if (grid == null)
                 return;
@@ -4846,7 +5435,11 @@ namespace Psycho.TradeLanes
                 return; // Already aligned
 
             // Interpolate between the current forward direction and the target direction
-            Vector3D easedDirection = Vector3D.Lerp(currentForwardDirection, normalizedTargetDirection, easingFactor);
+            Vector3D easedDirection = Vector3D.Lerp(
+                currentForwardDirection,
+                normalizedTargetDirection,
+                easingFactor
+            );
             easedDirection = Vector3D.Normalize(easedDirection); // Ensure the result is normalized
 
             // Get the grid's current up direction
@@ -4866,9 +5459,10 @@ namespace Psycho.TradeLanes
             newWorldMatrix.Up = upDirection;
 
             // Apply the offset to the grid's position
-            Vector3D offsetPosition = grid.WorldMatrix.Translation
+            Vector3D offsetPosition =
+                grid.WorldMatrix.Translation
                 + (rightDirection * offset.X) // Offset to the right
-                + (upDirection * offset.Y);  // Offset upward
+                + (upDirection * offset.Y); // Offset upward
 
             // Apply the offset position
             newWorldMatrix.Translation = offsetPosition;
@@ -4877,7 +5471,12 @@ namespace Psycho.TradeLanes
             grid.WorldMatrix = newWorldMatrix;
         }
 
-        private void SetGridDirection2(MyEntity gate, MyCubeGrid grid, Vector3D targetDirection, double easingFactor = 0.1)
+        private void SetGridDirection2(
+            MyEntity gate,
+            MyCubeGrid grid,
+            Vector3D targetDirection,
+            double easingFactor = 0.1
+        )
         {
             if (grid == null || gate == null)
                 return;
@@ -4892,7 +5491,11 @@ namespace Psycho.TradeLanes
             Vector3D currentForwardDirection = grid.WorldMatrix.Forward;
 
             // Interpolate between the current forward direction and the target direction
-            Vector3D easedDirection = Vector3D.Lerp(currentForwardDirection, normalizedTargetDirection, easingFactor);
+            Vector3D easedDirection = Vector3D.Lerp(
+                currentForwardDirection,
+                normalizedTargetDirection,
+                easingFactor
+            );
             easedDirection = Vector3D.Normalize(easedDirection); // Ensure the result is normalized
 
             // Calculate the right direction using the cross product of the forward and up directions
@@ -4915,7 +5518,11 @@ namespace Psycho.TradeLanes
             grid.WorldMatrix = newWorldMatrix;
         }
 
-        private void SetGridDirection2(MyCubeGrid grid, Vector3D targetDirection, double easingFactor = 0.1)
+        private void SetGridDirection2(
+            MyCubeGrid grid,
+            Vector3D targetDirection,
+            double easingFactor = 0.1
+        )
         {
             if (grid == null)
             {
@@ -4930,7 +5537,11 @@ namespace Psycho.TradeLanes
             Vector3D currentForwardDirection = grid.WorldMatrix.Forward;
 
             // Interpolate between the current forward direction and the target direction
-            Vector3D easedDirection = Vector3D.Lerp(currentForwardDirection, normalizedTargetDirection, easingFactor);
+            Vector3D easedDirection = Vector3D.Lerp(
+                currentForwardDirection,
+                normalizedTargetDirection,
+                easingFactor
+            );
             easedDirection = Vector3D.Normalize(easedDirection); // Ensure the result is normalized
 
             // Get the grid's current up direction
@@ -4963,10 +5574,18 @@ namespace Psycho.TradeLanes
             grid.WorldMatrix = newWorldMatrix;
 
             // Debug: Log the new orientation
-            MyAPIGateway.Utilities.ShowNotification($"New Forward: {newWorldMatrix.Forward}, Up: {newWorldMatrix.Up}", 16);
+            MyAPIGateway.Utilities.ShowNotification(
+                $"New Forward: {newWorldMatrix.Forward}, Up: {newWorldMatrix.Up}",
+                16
+            );
         }
 
-        private void SetGridVelocity(MyCubeGrid grid, Vector3D velocity, bool teleport = false, bool shipVelocity = true)
+        private void SetGridVelocity(
+            MyCubeGrid grid,
+            Vector3D velocity,
+            bool teleport = false,
+            bool shipVelocity = true
+        )
         {
             if (grid == null)
                 return;
@@ -4991,7 +5610,14 @@ namespace Psycho.TradeLanes
             }
         }
 
-        private void SetGridVelocity2(MyCubeGrid grid, Vector3D targetVelocity, Vector2 offset, bool teleport = false, bool shipVelocity = true, double rampFactor = 0.1)
+        private void SetGridVelocity2(
+            MyCubeGrid grid,
+            Vector3D targetVelocity,
+            Vector2 offset,
+            bool teleport = false,
+            bool shipVelocity = true,
+            double rampFactor = 0.1
+        )
         {
             if (grid == null || grid.Physics == null || !grid.Physics.Enabled)
                 return;
@@ -5021,7 +5647,11 @@ namespace Psycho.TradeLanes
             }
         }
 
-        private void EaseIntoPosition(MyCubeGrid grid, Vector3D targetPosition, double easingFactor = 0.1)
+        private void EaseIntoPosition(
+            MyCubeGrid grid,
+            Vector3D targetPosition,
+            double easingFactor = 0.1
+        )
         {
             if (grid == null || grid.Physics == null || !grid.Physics.Enabled)
                 return;
@@ -5065,7 +5695,12 @@ namespace Psycho.TradeLanes
             */
         }
 
-        private void EaseIntoPosition(MyCubeGrid grid, Vector3D currentPosition, Vector3D targetPosition, double easingFactor = 0.1)
+        private void EaseIntoPosition(
+            MyCubeGrid grid,
+            Vector3D currentPosition,
+            Vector3D targetPosition,
+            double easingFactor = 0.1
+        )
         {
             if (grid == null || grid.Physics == null || !grid.Physics.Enabled)
                 return;
@@ -5110,7 +5745,12 @@ namespace Psycho.TradeLanes
             */
         }
 
-        private void SetGridAngle(MyCubeGrid grid, MyEntity ring, Vector3D targetDirection, double rampFactor = 0.1)
+        private void SetGridAngle(
+            MyCubeGrid grid,
+            MyEntity ring,
+            Vector3D targetDirection,
+            double rampFactor = 0.1
+        )
         {
             if (grid == null || grid.Physics == null || !grid.Physics.Enabled)
                 return;
@@ -5140,7 +5780,9 @@ namespace Psycho.TradeLanes
             rotationAxis = Vector3D.Normalize(rotationAxis);
 
             // Calculate the angle between the current and target directions
-            double angle = Math.Acos(MathHelper.Clamp(Vector3D.Dot(currentForward, targetDirection), -1.0, 1.0));
+            double angle = Math.Acos(
+                MathHelper.Clamp(Vector3D.Dot(currentForward, targetDirection), -1.0, 1.0)
+            );
 
             // If the angle is very small, stop angular velocity
             if (angle < 0.002)
@@ -5168,7 +5810,8 @@ namespace Psycho.TradeLanes
             Vector3D currentPosition = grid.WorldMatrix.Translation;
 
             // Calculate the new position
-            Vector3D newPosition = currentPosition + (velocity * MyEngineConstants.UPDATE_STEP_SIZE_IN_SECONDS);
+            Vector3D newPosition =
+                currentPosition + (velocity * MyEngineConstants.UPDATE_STEP_SIZE_IN_SECONDS);
 
             // Update the grid's WorldMatrix with the new position
             MatrixD newWorldMatrix = grid.WorldMatrix;
@@ -5193,10 +5836,13 @@ namespace Psycho.TradeLanes
             Vector3D forwardDirection = controller.WorldMatrix.Forward;
 
             // Calculate the new position based on the controller's forward direction
-            Vector3D newPosition = boundingBoxCenter + (forwardDirection * velocity * MyEngineConstants.UPDATE_STEP_SIZE_IN_SECONDS);
+            Vector3D newPosition =
+                boundingBoxCenter
+                + (forwardDirection * velocity * MyEngineConstants.UPDATE_STEP_SIZE_IN_SECONDS);
 
             // Apply the offset to the new position
-            newPosition += (controller.WorldMatrix.Right * offset.X) + (controller.WorldMatrix.Up * offset.Y);
+            newPosition +=
+                (controller.WorldMatrix.Right * offset.X) + (controller.WorldMatrix.Up * offset.Y);
 
             // Update the grid's WorldMatrix with the new position
             MatrixD newWorldMatrix = grid.WorldMatrix;
@@ -5217,7 +5863,8 @@ namespace Psycho.TradeLanes
             Vector3D forwardDirection = grid.WorldMatrix.Forward;
 
             // Calculate the new position
-            Vector3D newPosition = currentPosition + (velocity * MyEngineConstants.UPDATE_STEP_SIZE_IN_SECONDS);
+            Vector3D newPosition =
+                currentPosition + (velocity * MyEngineConstants.UPDATE_STEP_SIZE_IN_SECONDS);
 
             // Update the grid's WorldMatrix with the new position
             MatrixD newWorldMatrix = grid.WorldMatrix;
@@ -5227,7 +5874,11 @@ namespace Psycho.TradeLanes
             grid.Teleport(newWorldMatrix);
         }
 
-        private void TeleportGridForwardNew(MyCubeGrid grid, Vector3D targetVelocity, double rampFactor = 0.1)
+        private void TeleportGridForwardNew(
+            MyCubeGrid grid,
+            Vector3D targetVelocity,
+            double rampFactor = 0.1
+        )
         {
             if (grid == null)
                 return;
@@ -5240,7 +5891,8 @@ namespace Psycho.TradeLanes
             Vector3D newVelocity = Vector3D.Lerp(currentVelocity, targetVelocity, rampFactor);
 
             // Calculate the new position based on the interpolated velocity
-            Vector3D newPosition = currentPosition + (newVelocity * MyEngineConstants.UPDATE_STEP_SIZE_IN_SECONDS);
+            Vector3D newPosition =
+                currentPosition + (newVelocity * MyEngineConstants.UPDATE_STEP_SIZE_IN_SECONDS);
 
             // Update the grid's WorldMatrix with the new position
             MatrixD newWorldMatrix = grid.WorldMatrix;
@@ -5272,7 +5924,9 @@ namespace Psycho.TradeLanes
             Vector3D offset = currentWorldMatrix.Translation - boundingBoxCenter;
 
             // Calculate the new position based on velocity
-            Vector3D newPosition = currentWorldMatrix.Translation + (velocity * MyEngineConstants.UPDATE_STEP_SIZE_IN_SECONDS);
+            Vector3D newPosition =
+                currentWorldMatrix.Translation
+                + (velocity * MyEngineConstants.UPDATE_STEP_SIZE_IN_SECONDS);
 
             // Adjust the new position to account for the bounding box offset
             newPosition += offset;
@@ -5285,7 +5939,11 @@ namespace Psycho.TradeLanes
             grid.Teleport(newWorldMatrix);
         }
 
-        private void EaseIntoTeleport(MyCubeGrid grid, MatrixD targetWorldMatrix, float easingFactor = 0.1f)
+        private void EaseIntoTeleport(
+            MyCubeGrid grid,
+            MatrixD targetWorldMatrix,
+            float easingFactor = 0.1f
+        )
         {
             if (grid == null)
                 return;
@@ -5294,12 +5952,20 @@ namespace Psycho.TradeLanes
             MatrixD currentWorldMatrix = grid.WorldMatrix;
 
             // Interpolate the position
-            Vector3D interpolatedPosition = Vector3D.Lerp(currentWorldMatrix.Translation, targetWorldMatrix.Translation, easingFactor);
+            Vector3D interpolatedPosition = Vector3D.Lerp(
+                currentWorldMatrix.Translation,
+                targetWorldMatrix.Translation,
+                easingFactor
+            );
 
             // Interpolate the rotation using SLERP
             Quaternion currentRotation = Quaternion.CreateFromRotationMatrix(currentWorldMatrix);
             Quaternion targetRotation = Quaternion.CreateFromRotationMatrix(targetWorldMatrix);
-            Quaternion interpolatedRotation = Quaternion.Slerp(currentRotation, targetRotation, easingFactor);
+            Quaternion interpolatedRotation = Quaternion.Slerp(
+                currentRotation,
+                targetRotation,
+                easingFactor
+            );
 
             // Create the new WorldMatrix
             MatrixD interpolatedWorldMatrix = MatrixD.CreateFromQuaternion(interpolatedRotation);
@@ -5309,7 +5975,11 @@ namespace Psycho.TradeLanes
             grid.Teleport(interpolatedWorldMatrix);
         }
 
-        private void EaseIntoPositionOld(MyCubeGrid grid, Vector3D targetPosition, double easingFactor = 0.1)
+        private void EaseIntoPositionOld(
+            MyCubeGrid grid,
+            Vector3D targetPosition,
+            double easingFactor = 0.1
+        )
         {
             if (grid == null)
                 return;
@@ -5318,7 +5988,11 @@ namespace Psycho.TradeLanes
             MatrixD currentWorldMatrix = grid.WorldMatrix;
 
             // Interpolate the position
-            Vector3D interpolatedPosition = Vector3D.Lerp(currentWorldMatrix.Translation, targetPosition, easingFactor);
+            Vector3D interpolatedPosition = Vector3D.Lerp(
+                currentWorldMatrix.Translation,
+                targetPosition,
+                easingFactor
+            );
 
             // Update only the position in the WorldMatrix
             currentWorldMatrix.Translation = interpolatedPosition;
@@ -5329,7 +6003,11 @@ namespace Psycho.TradeLanes
             grid.Teleport(currentWorldMatrix);
         }
 
-        private void EaseIntoPositionOrig(MyCubeGrid grid, Vector3D targetPosition, double easingFactor = 0.1)
+        private void EaseIntoPositionOrig(
+            MyCubeGrid grid,
+            Vector3D targetPosition,
+            double easingFactor = 0.1
+        )
         {
             if (grid == null)
                 return;
@@ -5348,7 +6026,11 @@ namespace Psycho.TradeLanes
             Vector3D adjustedTargetPosition = targetPosition + offset;
 
             // Interpolate the position
-            Vector3D interpolatedPosition = Vector3D.Lerp(currentWorldMatrix.Translation, adjustedTargetPosition, easingFactor);
+            Vector3D interpolatedPosition = Vector3D.Lerp(
+                currentWorldMatrix.Translation,
+                adjustedTargetPosition,
+                easingFactor
+            );
 
             // Update only the position in the WorldMatrix
             currentWorldMatrix.Translation = interpolatedPosition;
@@ -5356,17 +6038,25 @@ namespace Psycho.TradeLanes
             // Stop the grid's velocity to ensure smooth movement
             if (grid.Physics != null)
             {
-                grid.Physics.LinearVelocity = currentWorldMatrix.Translation - grid.WorldMatrix.Translation;
-                OverrideThrusters(grid, currentWorldMatrix.Translation - grid.WorldMatrix.Translation);
+                grid.Physics.LinearVelocity =
+                    currentWorldMatrix.Translation - grid.WorldMatrix.Translation;
+                OverrideThrusters(
+                    grid,
+                    currentWorldMatrix.Translation - grid.WorldMatrix.Translation
+                );
             }
-                //grid.Physics.LinearVelocity = GetRelativeLinearVelocity(grid, );
-                //grid.Physics.LinearVelocity = Vector3.Zero;
+            //grid.Physics.LinearVelocity = GetRelativeLinearVelocity(grid, );
+            //grid.Physics.LinearVelocity = Vector3.Zero;
 
             // Apply the updated WorldMatrix to the grid
             grid.Teleport(currentWorldMatrix);
         }
 
-        private void EaseIntoPosition2(MyCubeGrid grid, Vector3D targetPosition, double easingFactor = 0.1)
+        private void EaseIntoPosition2(
+            MyCubeGrid grid,
+            Vector3D targetPosition,
+            double easingFactor = 0.1
+        )
         {
             if (grid == null || grid.Physics == null || !grid.Physics.Enabled)
                 return;
@@ -5400,7 +6090,9 @@ namespace Psycho.TradeLanes
             grid.Physics.LinearVelocity = velocity * 50;
 
             // Calculate the target orientation
-            Vector3D forwardDirection = Vector3D.Normalize(adjustedTargetPosition - currentPosition);
+            Vector3D forwardDirection = Vector3D.Normalize(
+                adjustedTargetPosition - currentPosition
+            );
             if (forwardDirection.IsValid())
             {
                 // Use setGridAngle to orient the grid
@@ -5408,7 +6100,11 @@ namespace Psycho.TradeLanes
             }
         }
 
-        private void EaseIntoPositionOLD(MyCubeGrid grid, Vector3D targetPosition, double easingFactor = 0.1)
+        private void EaseIntoPositionOLD(
+            MyCubeGrid grid,
+            Vector3D targetPosition,
+            double easingFactor = 0.1
+        )
         {
             if (grid == null)
                 return;
@@ -5427,7 +6123,11 @@ namespace Psycho.TradeLanes
             Vector3D adjustedTargetPosition = targetPosition + offset;
 
             // Interpolate the position
-            Vector3D interpolatedPosition = Vector3D.Lerp(currentWorldMatrix.Translation, adjustedTargetPosition, easingFactor);
+            Vector3D interpolatedPosition = Vector3D.Lerp(
+                currentWorldMatrix.Translation,
+                adjustedTargetPosition,
+                easingFactor
+            );
 
             // Update only the position in the WorldMatrix
             currentWorldMatrix.Translation = interpolatedPosition;
@@ -5435,8 +6135,12 @@ namespace Psycho.TradeLanes
             // Stop the grid's velocity to ensure smooth movement
             if (grid.Physics != null)
             {
-                grid.Physics.LinearVelocity = currentWorldMatrix.Translation - grid.WorldMatrix.Translation;
-                OverrideThrusters(grid, currentWorldMatrix.Translation - grid.WorldMatrix.Translation);
+                grid.Physics.LinearVelocity =
+                    currentWorldMatrix.Translation - grid.WorldMatrix.Translation;
+                OverrideThrusters(
+                    grid,
+                    currentWorldMatrix.Translation - grid.WorldMatrix.Translation
+                );
             }
             //grid.Physics.LinearVelocity = GetRelativeLinearVelocity(grid, );
             //grid.Physics.LinearVelocity = Vector3.Zero;
@@ -5445,7 +6149,11 @@ namespace Psycho.TradeLanes
             grid.Teleport(currentWorldMatrix);
         }
 
-        private Vector3D GetRelativeLinearVelocity(MyCubeGrid grid, MatrixD currentWorldMatrix, Vector3D referenceVelocity)
+        private Vector3D GetRelativeLinearVelocity(
+            MyCubeGrid grid,
+            MatrixD currentWorldMatrix,
+            Vector3D referenceVelocity
+        )
         {
             if (grid == null || grid.Physics == null)
                 return Vector3D.Zero;
@@ -5476,9 +6184,13 @@ namespace Psycho.TradeLanes
             grid.Teleport(newWorldMatrix);
         }
 
-        private void OverrideThrusters(IMyCubeGrid grid, Vector3D desiredAcceleration, bool force = false)
+        private void OverrideThrusters(
+            IMyCubeGrid grid,
+            Vector3D desiredAcceleration,
+            bool force = false
+        )
         {
-                return;
+            return;
             if (grid == null)
                 return;
 
@@ -5519,7 +6231,8 @@ namespace Psycho.TradeLanes
                 double forceInDirection = Vector3D.Dot(requiredForce, thrustDirection);
 
                 // Convert force to thrust override (clamp to max thrust)
-                float thrustOverride = (float)Math.Max(0, Math.Min(forceInDirection, thruster.MaxEffectiveThrust));
+                float thrustOverride = (float)
+                    Math.Max(0, Math.Min(forceInDirection, thruster.MaxEffectiveThrust));
 
                 // Apply the thrust override
                 //thruster.ThrustOverride = thrustOverride;
@@ -5532,7 +6245,7 @@ namespace Psycho.TradeLanes
                 else
                     thruster.ThrustOverridePercentage = 0;
 
-                    //MyAPIGateway.Utilities.ShowNotification("thruster doing thigns", 100);
+                //MyAPIGateway.Utilities.ShowNotification("thruster doing thigns", 100);
             }
         }
 
@@ -5584,13 +6297,21 @@ namespace Psycho.TradeLanes
                     counterForce = -force * 0.5;
 
                 // Apply random torque for rotational shake
-                var torque = new Vector3D(
-                    Random.NextDouble() * 2 - 1, // Random value between -1 and 1
-                    Random.NextDouble() * 2 - 1,
-                    Random.NextDouble() * 2 - 1
-                ) * grid.Physics.Mass * 0.05; // Scale torque by grid mass and intensity
+                var torque =
+                    new Vector3D(
+                        Random.NextDouble() * 2 - 1, // Random value between -1 and 1
+                        Random.NextDouble() * 2 - 1,
+                        Random.NextDouble() * 2 - 1
+                    )
+                    * grid.Physics.Mass
+                    * 0.05; // Scale torque by grid mass and intensity
 
-                grid.Physics.AddForce(MyPhysicsForceType.APPLY_WORLD_FORCE, counterForce * 2, grid.Physics.CenterOfMassWorld, force);
+                grid.Physics.AddForce(
+                    MyPhysicsForceType.APPLY_WORLD_FORCE,
+                    counterForce * 2,
+                    grid.Physics.CenterOfMassWorld,
+                    force
+                );
 
                 ShakeFrame = ShakeInterval;
             }
@@ -5651,7 +6372,11 @@ namespace Psycho.TradeLanes
         void ReadRingInterval()
         {
             float ringInterval;
-            var interval = ReadCustomData(CustomData, TradeLaneRingIntervalKeyword, TradeLaneSeparator);
+            var interval = ReadCustomData(
+                CustomData,
+                TradeLaneRingIntervalKeyword,
+                TradeLaneSeparator
+            );
             RingInterval = float.TryParse(interval, out ringInterval)
                 ? MathHelper.Clamp(ringInterval, 1000f, 1000000f)
                 : DefaultRingInterval;
@@ -5754,11 +6479,31 @@ namespace Psycho.TradeLanes
                     continue;
 
                 var parts = trimmed.Substring(prefix.Length).Trim().Split(':');
-                double x, y, z;
-                if (parts.Length < 5 || !parts[0].Equals("GPS", StringComparison.OrdinalIgnoreCase)
-                    || !double.TryParse(parts[2], NumberStyles.Float, CultureInfo.InvariantCulture, out x)
-                    || !double.TryParse(parts[3], NumberStyles.Float, CultureInfo.InvariantCulture, out y)
-                    || !double.TryParse(parts[4], NumberStyles.Float, CultureInfo.InvariantCulture, out z))
+                double x,
+                    y,
+                    z;
+                if (
+                    parts.Length < 5
+                    || !parts[0].Equals("GPS", StringComparison.OrdinalIgnoreCase)
+                    || !double.TryParse(
+                        parts[2],
+                        NumberStyles.Float,
+                        CultureInfo.InvariantCulture,
+                        out x
+                    )
+                    || !double.TryParse(
+                        parts[3],
+                        NumberStyles.Float,
+                        CultureInfo.InvariantCulture,
+                        out y
+                    )
+                    || !double.TryParse(
+                        parts[4],
+                        NumberStyles.Float,
+                        CultureInfo.InvariantCulture,
+                        out z
+                    )
+                )
                     return false;
 
                 position = new Vector3D(x, y, z);
@@ -5771,7 +6516,8 @@ namespace Psycho.TradeLanes
         // single server nothing listens.
         void ReportToRegistry()
         {
-            var source = !HasTarget ? "none"
+            var source =
+                !HasTarget ? "none"
                 : TargetFromGps ? "Target GPS"
                 : TargetFromRegistry ? "lane registry"
                 : TargetBlock != null ? "loaded partner"
@@ -5779,7 +6525,9 @@ namespace Psycho.TradeLanes
             if (source != TargetSource)
             {
                 TargetSource = source;
-                MyLog.Default.WriteLine($"TradeLanes: computer {Block.EntityId} target from {source}");
+                MyLog.Default.WriteLine(
+                    $"TradeLanes: computer {Block.EntityId} target from {source}"
+                );
             }
 
             var tlid = ReadCustomData(CustomData, TradeLaneIdKeyword, TradeLaneSeparator);
@@ -5812,12 +6560,24 @@ namespace Psycho.TradeLanes
                 Text = CustomData,
                 Vectors = new[]
                 {
-                    TargetPosition.X, TargetPosition.Y, TargetPosition.Z,
-                    TargetGridPosition.X, TargetGridPosition.Y, TargetGridPosition.Z,
-                    TargetUp.X, TargetUp.Y, TargetUp.Z,
-                    m.Translation.X, m.Translation.Y, m.Translation.Z,
-                    m.Forward.X, m.Forward.Y, m.Forward.Z,
-                    m.Up.X, m.Up.Y, m.Up.Z,
+                    TargetPosition.X,
+                    TargetPosition.Y,
+                    TargetPosition.Z,
+                    TargetGridPosition.X,
+                    TargetGridPosition.Y,
+                    TargetGridPosition.Z,
+                    TargetUp.X,
+                    TargetUp.Y,
+                    TargetUp.Z,
+                    m.Translation.X,
+                    m.Translation.Y,
+                    m.Translation.Z,
+                    m.Forward.X,
+                    m.Forward.Y,
+                    m.Forward.Z,
+                    m.Up.X,
+                    m.Up.Y,
+                    m.Up.Z,
                 },
             };
         }
@@ -5826,7 +6586,8 @@ namespace Psycho.TradeLanes
         private void PublishLaneInfo()
         {
             var m = Block.WorldMatrix;
-            var info = $"{HasTarget}|{InhertiRotation}|{TargetPosition}|{TargetGridPosition}|{TargetUp}|{m.Translation}|{m.Forward}|{m.Up}|{CustomData}";
+            var info =
+                $"{HasTarget}|{InhertiRotation}|{TargetPosition}|{TargetGridPosition}|{TargetUp}|{m.Translation}|{m.Forward}|{m.Up}|{CustomData}";
             if (info == LaneInfoSent)
                 return;
             LaneInfoSent = info;
@@ -5868,7 +6629,11 @@ namespace Psycho.TradeLanes
             if (!IsStandIn)
                 return;
 
-            StandInMatrix = MatrixD.CreateWorld(new Vector3D(v[9], v[10], v[11]), new Vector3D(v[12], v[13], v[14]), new Vector3D(v[15], v[16], v[17]));
+            StandInMatrix = MatrixD.CreateWorld(
+                new Vector3D(v[9], v[10], v[11]),
+                new Vector3D(v[12], v[13], v[14]),
+                new Vector3D(v[15], v[16], v[17])
+            );
             StandInGridId = message.OtherId;
             StandInComputerId = message.EntityId;
             if (message.Text != CustomData)
@@ -5902,14 +6667,24 @@ namespace Psycho.TradeLanes
                 case GateEffectKind.RequestDocking:
                     RemoveParticleEffects(ref EnterRingPartciles);
                     if (grid != null)
-                        EnterRingPartciles = SpawnParticleEffects(gate, RingMergeParticleName, MatrixD.Identity, grid.PositionComp.WorldAABB.Center);
+                        EnterRingPartciles = SpawnParticleEffects(
+                            gate,
+                            RingMergeParticleName,
+                            MatrixD.Identity,
+                            grid.PositionComp.WorldAABB.Center
+                        );
                     break;
                 case GateEffectKind.CancelDocking:
                     StopSoundEmitter(ShipSoundEmitter, true);
                     RemoveParticleEffects(ref EnterRingPartciles);
                     SpawnParticleEffectsOnto(gate, CancelRingMergeParticleName, MatrixD.Identity);
                     if (grid != null)
-                        SpawnParticleEffects(gate, RingMergeParticleName, MatrixD.Identity, grid.PositionComp.WorldAABB.Center);
+                        SpawnParticleEffects(
+                            gate,
+                            RingMergeParticleName,
+                            MatrixD.Identity,
+                            grid.PositionComp.WorldAABB.Center
+                        );
                     break;
                 case GateEffectKind.StageChange:
                     StopSoundEmitter(ShipSoundEmitter);
@@ -5923,33 +6698,75 @@ namespace Psycho.TradeLanes
 
         #region DEBUG
 
-        public static void DrawOBB(MyOrientedBoundingBoxD obb, Color color, MySimpleObjectRasterizer raster = MySimpleObjectRasterizer.Wireframe, float thickness = 0.01f)
+        public static void DrawOBB(
+            MyOrientedBoundingBoxD obb,
+            Color color,
+            MySimpleObjectRasterizer raster = MySimpleObjectRasterizer.Wireframe,
+            float thickness = 0.01f
+        )
         {
             var material = MyStringId.GetOrCompute("Square");
             var box = new BoundingBoxD(-obb.HalfExtent, obb.HalfExtent);
             var wm = MatrixD.CreateFromQuaternion(obb.Orientation);
             wm.Translation = obb.Center;
-            MySimpleObjectDraw.DrawTransparentBox(ref wm, ref box, ref color, raster, 1, thickness, material, material);
+            MySimpleObjectDraw.DrawTransparentBox(
+                ref wm,
+                ref box,
+                ref color,
+                raster,
+                1,
+                thickness,
+                material,
+                material
+            );
         }
 
         #endregion
 
         #region UNUSED
 
-        public void LinkGrids(long linkId, IMyTerminalBlock sourceBlock, IMyTerminalBlock targetBlock)
+        public void LinkGrids(
+            long linkId,
+            IMyTerminalBlock sourceBlock,
+            IMyTerminalBlock targetBlock
+        )
         {
             if (sourceBlock.IsInSameLogicalGroupAs(targetBlock))
                 return;
-            MyCubeGrid.CreateGridGroupLink(GridLinkTypeEnum.Electrical, linkId, (MyCubeGrid)sourceBlock.CubeGrid, (MyCubeGrid)targetBlock.CubeGrid);
-            MyCubeGrid.CreateGridGroupLink(GridLinkTypeEnum.Logical, linkId, (MyCubeGrid)sourceBlock.CubeGrid, (MyCubeGrid)targetBlock.CubeGrid);
+            MyCubeGrid.CreateGridGroupLink(
+                GridLinkTypeEnum.Electrical,
+                linkId,
+                (MyCubeGrid)sourceBlock.CubeGrid,
+                (MyCubeGrid)targetBlock.CubeGrid
+            );
+            MyCubeGrid.CreateGridGroupLink(
+                GridLinkTypeEnum.Logical,
+                linkId,
+                (MyCubeGrid)sourceBlock.CubeGrid,
+                (MyCubeGrid)targetBlock.CubeGrid
+            );
         }
-        
-        public void UnlinkGrids(long linkId, IMyTerminalBlock sourceBlock, IMyTerminalBlock targetBlock)
+
+        public void UnlinkGrids(
+            long linkId,
+            IMyTerminalBlock sourceBlock,
+            IMyTerminalBlock targetBlock
+        )
         {
             if (!sourceBlock.IsInSameLogicalGroupAs(targetBlock))
                 return;
-            MyCubeGrid.BreakGridGroupLink(GridLinkTypeEnum.Electrical, linkId, (MyCubeGrid)sourceBlock.CubeGrid, (MyCubeGrid)targetBlock.CubeGrid);
-            MyCubeGrid.BreakGridGroupLink(GridLinkTypeEnum.Logical, linkId, (MyCubeGrid)sourceBlock.CubeGrid, (MyCubeGrid)targetBlock.CubeGrid);
+            MyCubeGrid.BreakGridGroupLink(
+                GridLinkTypeEnum.Electrical,
+                linkId,
+                (MyCubeGrid)sourceBlock.CubeGrid,
+                (MyCubeGrid)targetBlock.CubeGrid
+            );
+            MyCubeGrid.BreakGridGroupLink(
+                GridLinkTypeEnum.Logical,
+                linkId,
+                (MyCubeGrid)sourceBlock.CubeGrid,
+                (MyCubeGrid)targetBlock.CubeGrid
+            );
         }
 
         #endregion
@@ -5966,11 +6783,14 @@ namespace Psycho.TradeLanes
                     return;
 
                 // Step 2: Serialize the grid
-                MyObjectBuilder_CubeGrid gridBuilder = (MyObjectBuilder_CubeGrid)originalGrid.GetObjectBuilder();
+                MyObjectBuilder_CubeGrid gridBuilder = (MyObjectBuilder_CubeGrid)
+                    originalGrid.GetObjectBuilder();
 
                 // Step 3: Clone the grid
-                MyObjectBuilder_CubeGrid newGridBuilder = MyAPIGateway.Utilities.SerializeFromBinary<MyObjectBuilder_CubeGrid>(
-                    MyAPIGateway.Utilities.SerializeToBinary(gridBuilder));
+                MyObjectBuilder_CubeGrid newGridBuilder =
+                    MyAPIGateway.Utilities.SerializeFromBinary<MyObjectBuilder_CubeGrid>(
+                        MyAPIGateway.Utilities.SerializeToBinary(gridBuilder)
+                    );
 
                 // Step 4: Offset the new grid's position
                 foreach (var block in newGridBuilder.CubeBlocks)
@@ -5991,16 +6811,21 @@ namespace Psycho.TradeLanes
                 }
 
                 // Step 5: Add the new grid to the game world
-                MyAPIGateway.Entities.CreateFromObjectBuilderParallel(newGridBuilder, true, entity =>
-                {
-                    MyAPIGateway.Entities.AddEntity(entity);
-                });
+                MyAPIGateway.Entities.CreateFromObjectBuilderParallel(
+                    newGridBuilder,
+                    true,
+                    entity =>
+                    {
+                        MyAPIGateway.Entities.AddEntity(entity);
+                    }
+                );
             }
             catch (Exception e)
             {
                 MyAPIGateway.Utilities.ShowMessage("Error", e.Message);
             }
         }
+
         private void SpawnAntenna(IMySafeZoneBlock safeZoneBlock, string antennaName)
         {
             /*
@@ -6008,7 +6833,7 @@ namespace Psycho.TradeLanes
                 return;
 
             var antennaBuilder = MyObjectBuilderSerializer.CreateNewObject<MyObjectBuilder_RadioAntenna>();
-            antennaBuilder.SubtypeName = "LargeBlockRadioAntenna"; // Use the appropriate subtype for the antenna  
+            antennaBuilder.SubtypeName = "LargeBlockRadioAntenna"; // Use the appropriate subtype for the antenna
             antennaBuilder.CustomName = antennaName;
             antennaBuilder.Enabled = true;
 
@@ -6021,16 +6846,24 @@ namespace Psycho.TradeLanes
                 return;
             }
 
-            // Add the antenna to the game world  
+            // Add the antenna to the game world
             MyEntities.Add(antennaEntity);
 
-            // Parent the antenna to the safe zone block  
+            // Parent the antenna to the safe zone block
             ParentEntity(antennaEntity, safeZoneBlock as MyEntity);
 
             MyAPIGateway.Utilities.ShowMessage("AttachAntenna", $"Antenna '{antennaName}' attached to safe zone block '{safeZoneBlock.CustomName}'.");
             */
         }
-        void CreateNormalLight(IMyEntity entity, string lightName, Vector3D position, Color color, float range = 10f, float intensity = 1f)
+
+        void CreateNormalLight(
+            IMyEntity entity,
+            string lightName,
+            Vector3D position,
+            Color color,
+            float range = 10f,
+            float intensity = 1f
+        )
         {
             if (entity == null)
                 return;
@@ -6062,7 +6895,15 @@ namespace Psycho.TradeLanes
             // Update the light
             light.UpdateLight();
         }
-        void AttachLightToEntity(IMyEntity parentEntity, string lightName, Vector3D localPosition, Color color, float range = 10f, float intensity = 1f)
+
+        void AttachLightToEntity(
+            IMyEntity parentEntity,
+            string lightName,
+            Vector3D localPosition,
+            Color color,
+            float range = 10f,
+            float intensity = 1f
+        )
         {
             if (parentEntity == null)
                 return;
@@ -6087,17 +6928,22 @@ namespace Psycho.TradeLanes
 
             // Set the light's position relative to the parent entity
             //light.Position = Vector3D.Transform(localPosition, parentEntity.WorldMatrix);
-            light.Position = Vector3D.Transform(Vector3D.Transform(localPosition, Block.WorldMatrix), Block.CubeGrid.WorldMatrixInvScaled);
+            light.Position = Vector3D.Transform(
+                Vector3D.Transform(localPosition, Block.WorldMatrix),
+                Block.CubeGrid.WorldMatrixInvScaled
+            );
 
             // Attach the light to the parent entity
             light.ParentID = parentEntity.Render.GetRenderObjectID();
-            if (parentEntity.Render == null || parentEntity.Render.GetRenderObjectID() == uint.MaxValue)
+            if (
+                parentEntity.Render == null
+                || parentEntity.Render.GetRenderObjectID() == uint.MaxValue
+            )
             {
-                MyAPIGateway.Utilities.ShowMessage("TL","Invalid parent entity render object ID.");
+                MyAPIGateway.Utilities.ShowMessage("TL", "Invalid parent entity render object ID.");
                 return;
             }
             //MyAPIGateway.Utilities.ShowMessage("TL", $"Light position: {light.Position}");
-
 
             // Point light properties
             light.LightOn = true;
@@ -6144,19 +6990,25 @@ namespace Psycho.TradeLanes
                 l.BlinkOffset = 0.1f;
             }
         }
+
         public static MyFlareDefinition GetFlareDefinition(string flareSubtypeId)
         {
             if (string.IsNullOrEmpty(flareSubtypeId))
                 throw new ArgumentException("flareSubtypeId must not be null or empty!");
 
-            var flareDefId = new MyDefinitionId(typeof(MyObjectBuilder_FlareDefinition), flareSubtypeId);
-            var flareDef = MyDefinitionManager.Static.GetDefinition(flareDefId) as MyFlareDefinition;
+            var flareDefId = new MyDefinitionId(
+                typeof(MyObjectBuilder_FlareDefinition),
+                flareSubtypeId
+            );
+            var flareDef =
+                MyDefinitionManager.Static.GetDefinition(flareDefId) as MyFlareDefinition;
 
             if (flareDef == null)
                 throw new Exception($"Couldn't find flare subtype {flareSubtypeId}");
 
             return flareDef;
         }
+
         private void DisableGridDamage(IMyCubeGrid grid)
         {
             /*
@@ -6170,6 +7022,7 @@ namespace Psycho.TradeLanes
             };
             */
         }
+
         private void EnableSafeZoneWithoutChip(IMySafeZoneBlock safeZoneBlock) // REQUIRES SAFEZONE BLOCK!
         {
             if (safeZoneBlock == null)
@@ -6213,6 +7066,7 @@ namespace Psycho.TradeLanes
             }
             */
         }
+
         private void EnableSafeZoneWithoutCredits(IMySafeZoneBlock safeZoneBlock)
         {
             if (safeZoneBlock == null)
@@ -6233,6 +7087,7 @@ namespace Psycho.TradeLanes
             safeZoneBlock.Radius = 100f; // Example: Set radius
             */
         }
+
         void LightsWorkingChanged(IMyCubeBlock block)
         {
             try
@@ -6250,6 +7105,7 @@ namespace Psycho.TradeLanes
                 //SimpleLog.Error(this, e);
             }
         }
+
         void CreateLights(MyEntity ent, List<IMyModelDummy> dummies)
         {
             if (ent == null || dummies.Count == 0)
@@ -6268,7 +7124,15 @@ namespace Psycho.TradeLanes
                 //LightState = true;
             }
         }
-        void CreateLight(IMyEntity entity, string dummyName, Matrix dummyMatrix, Color color, bool flipForward = false, float Offset = 1f)
+
+        void CreateLight(
+            IMyEntity entity,
+            string dummyName,
+            Matrix dummyMatrix,
+            Color color,
+            bool flipForward = false,
+            float Offset = 1f
+        )
         {
             var light = MyLights.AddLight();
 
@@ -6283,14 +7147,35 @@ namespace Psycho.TradeLanes
             light.Intensity = 2f;
             light.ParentID = Block.CubeGrid.Render.GetRenderObjectID();
             if (flipForward)
-                light.Position = Vector3D.Transform(Vector3D.Transform(dummyMatrix.Translation + dummyMatrix.Backward, Block.WorldMatrix), Block.CubeGrid.WorldMatrixInvScaled);
+                light.Position = Vector3D.Transform(
+                    Vector3D.Transform(
+                        dummyMatrix.Translation + dummyMatrix.Backward,
+                        Block.WorldMatrix
+                    ),
+                    Block.CubeGrid.WorldMatrixInvScaled
+                );
             else
-                light.Position = Vector3D.Transform(Vector3D.Transform(dummyMatrix.Translation + dummyMatrix.Forward, Block.WorldMatrix), Block.CubeGrid.WorldMatrixInvScaled);
+                light.Position = Vector3D.Transform(
+                    Vector3D.Transform(
+                        dummyMatrix.Translation + dummyMatrix.Forward,
+                        Block.WorldMatrix
+                    ),
+                    Block.CubeGrid.WorldMatrixInvScaled
+                );
             if (flipForward)
-                light.ReflectorDirection = Vector3D.TransformNormal(Vector3D.TransformNormal(dummyMatrix.Backward, Block.WorldMatrix), Block.CubeGrid.WorldMatrixInvScaled);
+                light.ReflectorDirection = Vector3D.TransformNormal(
+                    Vector3D.TransformNormal(dummyMatrix.Backward, Block.WorldMatrix),
+                    Block.CubeGrid.WorldMatrixInvScaled
+                );
             else
-                light.ReflectorDirection = Vector3D.TransformNormal(Vector3D.TransformNormal(dummyMatrix.Forward, Block.WorldMatrix), Block.CubeGrid.WorldMatrixInvScaled);
-            light.ReflectorUp = Vector3D.TransformNormal(Vector3D.TransformNormal(dummyMatrix.Up, Block.WorldMatrix), Block.CubeGrid.WorldMatrixInvScaled);
+                light.ReflectorDirection = Vector3D.TransformNormal(
+                    Vector3D.TransformNormal(dummyMatrix.Forward, Block.WorldMatrix),
+                    Block.CubeGrid.WorldMatrixInvScaled
+                );
+            light.ReflectorUp = Vector3D.TransformNormal(
+                Vector3D.TransformNormal(dummyMatrix.Up, Block.WorldMatrix),
+                Block.CubeGrid.WorldMatrixInvScaled
+            );
 
             light.LightOn = true;
             var l = light as IMyReflectorLight;
@@ -6313,6 +7198,7 @@ namespace Psycho.TradeLanes
 
             light.UpdateLight();
         }
+
         public void DeleteLights()
         {
             try
@@ -6342,6 +7228,7 @@ namespace Psycho.TradeLanes
                 //SimpleLog.Error(this, e);
             }
         }
+
         void SetLightsEnabled(bool state)
         {
             if (Lights != null)
@@ -6360,8 +7247,6 @@ namespace Psycho.TradeLanes
         }
 
         #endregion
-
-
 
 
         #region OTHER / MISC
@@ -6443,7 +7328,6 @@ namespace Psycho.TradeLanes
         }
         */
 
-
         /*
         public static void DrawOBB(MyOrientedBoundingBoxD obb, Color color, MySimpleObjectRasterizer draw = MySimpleObjectRasterizer.SolidAndWireframe, BlendTypeEnum blend = BlendTypeEnum.PostPP, bool extraSeeThrough = true)
         {
@@ -6467,12 +7351,12 @@ namespace Psycho.TradeLanes
             Vector3 offsetGridLocal = (Vector3)Vector3D.Transform(cornerWorld, ref toGridLocal);
             localBB = localBB.Include(ref offsetGridLocal);
             only really needed at the very end to modify the smallestOBB though
-            probably easier to re-create it like: 
+            probably easier to re-create it like:
             var bb = new BoundingBoxD(-obb.HalfExtent, obb.HalfExtent);
 
             //bb.Include(...); // the snippet from above here
 
-            obb = new MyOrientedBoundingBoxD(obb.Center, bb.HalfExtents, obb.Orientation); 
+            obb = new MyOrientedBoundingBoxD(obb.Center, bb.HalfExtents, obb.Orientation);
         */
 
         /*
@@ -6483,10 +7367,6 @@ namespace Psycho.TradeLanes
          
         */
 
-
         #endregion
-
-
-
     }
 }

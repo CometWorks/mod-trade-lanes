@@ -1,71 +1,71 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
+using System.Runtime.Remoting.Messaging;
+using System.Security.Cryptography;
 using System.Text;
 using System.Threading.Tasks;
-using Sandbox.Common;
-using Sandbox.Common.ObjectBuilders;
-using Sandbox.Common.ObjectBuilders.Definitions;
-using Sandbox.Definitions;
-using Sandbox.Game;
-using Sandbox.Game.Entities;
-using Sandbox.Game.EntityComponents;
-using Sandbox.Game.GameSystems;
-using Sandbox.ModAPI;
-using Sandbox.ModAPI.Interfaces.Terminal;
-using SpaceEngineers.Game.ModAPI;
-using ProtoBuf;
-using VRage.Game;
-using VRage.Game.Components;
-using VRage.Game.Entity;
-using VRage.Game.ModAPI;
-using VRage.ModAPI;
-using VRage.ObjectBuilders;
-using VRage.Utils;
-using VRageMath;
-using static VRageRender.MyBillboard;
-using VRage.Game.Entity.UseObject;
-using VRage.Network;
-using Sandbox.Game.Localization;
-using Sandbox.Game.World;
-using VRage.Library.Utils;
-//using static VRage.Audio.MyCueBank;
-using VRage.Audio;
-using VRage.Voxels;
-using static VRage.Game.MyObjectBuilder_BehaviorTreeDecoratorNode;
-
-using System.IO;
 using System.Xml.Serialization;
-using System.Runtime.Remoting.Messaging;
-using static VRage.Game.MyObjectBuilder_Checkpoint;
-using VRage.ObjectBuilders.Voxels;
-using System.Net;
-using System.Net.Sockets;
-using ParallelTasks;
-using static VRage.Game.MyObjectBuilder_CurveDefinition;
 using ObjectBuilders.SafeZone;
-using Sandbox.Game.WorldEnvironment.ObjectBuilders;
-using Sandbox.Engine.Platform;
-using Sandbox.Game.Lights;
-using VRageRender.Lights;
-using VRage;
-using VRage.Game.Entities;
-using static VRage.Game.MyObjectBuilder_SessionComponentMission;
-using SpaceEngineers.Game.Entities.Blocks.SafeZone;
-using VRage.Game.ObjectBuilders.Components;
-using Sandbox.Game.Entities.Cube;
-using System.Net.NetworkInformation;
-using System.Net.Http.Headers;
-using System.Security.Cryptography;
-using Sandbox.Game.GUI;
-using static VRage.Game.MyObjectBuilder_ControllerSchemaDefinition;
+using ParallelTasks;
+using ProtoBuf;
 //using Microsoft.Xml.Serialization.GeneratedAssembly;
 //using static System.Collections.Specialized.BitVector32;
 
 using Psycho.Utils;
-using VRageRender.Import;
+using Sandbox.Common;
+using Sandbox.Common.ObjectBuilders;
+using Sandbox.Common.ObjectBuilders.Definitions;
+using Sandbox.Definitions;
+using Sandbox.Engine.Platform;
+using Sandbox.Game;
+using Sandbox.Game.Entities;
+using Sandbox.Game.Entities.Cube;
+using Sandbox.Game.EntityComponents;
+using Sandbox.Game.GameSystems;
+using Sandbox.Game.GUI;
+using Sandbox.Game.Lights;
+using Sandbox.Game.Localization;
+using Sandbox.Game.World;
+using Sandbox.Game.WorldEnvironment.ObjectBuilders;
+using Sandbox.ModAPI;
+using Sandbox.ModAPI.Interfaces.Terminal;
+using SpaceEngineers.Game.Entities.Blocks.SafeZone;
+using SpaceEngineers.Game.ModAPI;
+using VRage;
+//using static VRage.Audio.MyCueBank;
+using VRage.Audio;
+using VRage.Game;
+using VRage.Game.Components;
+using VRage.Game.Entities;
+using VRage.Game.Entity;
+using VRage.Game.Entity.UseObject;
+using VRage.Game.ModAPI;
 using VRage.Game.Models;
+using VRage.Game.ObjectBuilders.Components;
 using VRage.Input;
+using VRage.Library.Utils;
+using VRage.ModAPI;
+using VRage.Network;
+using VRage.ObjectBuilders;
+using VRage.ObjectBuilders.Voxels;
+using VRage.Utils;
+using VRage.Voxels;
+using VRageMath;
+using VRageRender.Import;
+using VRageRender.Lights;
+using static VRage.Game.MyObjectBuilder_BehaviorTreeDecoratorNode;
+using static VRage.Game.MyObjectBuilder_Checkpoint;
+using static VRage.Game.MyObjectBuilder_ControllerSchemaDefinition;
+using static VRage.Game.MyObjectBuilder_CurveDefinition;
+using static VRage.Game.MyObjectBuilder_SessionComponentMission;
+using static VRageRender.MyBillboard;
+
 //using static Sandbox.Game.World.MyPlayer;
 
 namespace Psycho.TradeLanes
@@ -127,7 +127,7 @@ namespace Psycho.TradeLanes
             TradeLaneFlight,
             TradeLaneMergeOnto,
             TradeLaneBreakOff,
-            TradeLaneDisengage
+            TradeLaneDisengage,
         }
 
         public ShipFlightStates ShipFlightState;
@@ -142,7 +142,7 @@ namespace Psycho.TradeLanes
             TradeLaneFlight,
             TradeLaneMergeOnto,
             TradeLaneBreakOff,
-            TradeLaneDisengage
+            TradeLaneDisengage,
         }
 
         bool InTransit = false;
@@ -223,7 +223,7 @@ namespace Psycho.TradeLanes
 
             NeedsUpdate = MyEntityUpdateEnum.EACH_FRAME | MyEntityUpdateEnum.EACH_100TH_FRAME;
         }
-        
+
         public override void UpdateBeforeSimulation100()
         {
             try
@@ -242,7 +242,10 @@ namespace Psycho.TradeLanes
             }
             catch (Exception e)
             {
-                MyAPIGateway.Utilities.ShowMessage("TRADE LANES CGL UpdateBeforeSimulation100", e.Message);
+                MyAPIGateway.Utilities.ShowMessage(
+                    "TRADE LANES CGL UpdateBeforeSimulation100",
+                    e.Message
+                );
             }
         }
 
@@ -258,10 +261,13 @@ namespace Psycho.TradeLanes
             }
             catch (Exception e)
             {
-                MyAPIGateway.Utilities.ShowMessage("TRADE LANES CGL UpdateBeforeSimulation", e.Message);
+                MyAPIGateway.Utilities.ShowMessage(
+                    "TRADE LANES CGL UpdateBeforeSimulation",
+                    e.Message
+                );
             }
         }
-        
+
         public override void UpdateAfterSimulation()
         {
             try
@@ -276,7 +282,10 @@ namespace Psycho.TradeLanes
             }
             catch (Exception e)
             {
-                MyAPIGateway.Utilities.ShowMessage("TRADE LANES CGL UpdateAfterSimulation", e.Message);
+                MyAPIGateway.Utilities.ShowMessage(
+                    "TRADE LANES CGL UpdateAfterSimulation",
+                    e.Message
+                );
             }
         }
 
@@ -368,7 +377,10 @@ namespace Psycho.TradeLanes
                         Vector3D currentVelocity = grid.Physics.LinearVelocity;
 
                         // Transform velocity to local grid space
-                        Vector3D localVelocity = Vector3D.TransformNormal(currentVelocity, MatrixD.Transpose(grid.WorldMatrix));
+                        Vector3D localVelocity = Vector3D.TransformNormal(
+                            currentVelocity,
+                            MatrixD.Transpose(grid.WorldMatrix)
+                        );
 
                         /*
                         // Define speed limits for each direction
@@ -380,7 +392,9 @@ namespace Psycho.TradeLanes
                         //LargeShipMaxSpeed = 300f;
                         //SmallShipMaxSpeed = 100f;
 
-                        var limit = sessionHandler.ShipSpeedLimit(Grid.GridSizeEnum == MyCubeSize.Large);
+                        var limit = sessionHandler.ShipSpeedLimit(
+                            Grid.GridSizeEnum == MyCubeSize.Large
+                        );
                         double forwardSpeedLimit = limit;
                         double rightSpeedLimit = limit;
                         double upSpeedLimit = limit;
@@ -415,17 +429,28 @@ namespace Psycho.TradeLanes
                         //Vector3D force = (desiredVelocity - currentVelocity) * grid.Physics.Mass;
 
                         // Apply the adjusted MoveIndicator indirectly by controlling thrust or forces
-                        Vector3D desiredVelocity = Vector3D.ClampToSphere(currentVelocity, forwardSpeedLimit);
+                        Vector3D desiredVelocity = Vector3D.ClampToSphere(
+                            currentVelocity,
+                            forwardSpeedLimit
+                        );
                         Vector3D force = (desiredVelocity - currentVelocity) * grid.Physics.Mass;
 
-                        if (controller.MoveIndicator != Vector3.Zero && currentVelocity.Length() > limit)
-                            grid.Physics.AddForce(MyPhysicsForceType.APPLY_WORLD_FORCE, force, null, null);
+                        if (
+                            controller.MoveIndicator != Vector3.Zero
+                            && currentVelocity.Length() > limit
+                        )
+                            grid.Physics.AddForce(
+                                MyPhysicsForceType.APPLY_WORLD_FORCE,
+                                force,
+                                null,
+                                null
+                            );
                         //MyAPIGateway.Utilities.ShowMessage("TRADE LANES CustomGridLogic", "Running on grid " + Grid.DisplayName);
                     }
                 }
 
                 //if (Grid.GridSizeEnum == MyCubeSize.Small)
-                    //Grid.Physics.LinearVelocity = Vector3D.ClampToSphere(Grid.Physics.LinearVelocity, Grid.GridSizeEnum == MyCubeSize.Large ? LargeShipMaxSpeed : SmallShipMaxSpeed);
+                //Grid.Physics.LinearVelocity = Vector3D.ClampToSphere(Grid.Physics.LinearVelocity, Grid.GridSizeEnum == MyCubeSize.Large ? LargeShipMaxSpeed : SmallShipMaxSpeed);
             }
 
             //base.UpdateAfterSimulation();
@@ -461,7 +486,10 @@ namespace Psycho.TradeLanes
                     if (InTransit)
                     {
                         List<MyEntity> intersectingEntities = new List<MyEntity>();
-                        MyGamePruningStructure.GetAllEntitiesInOBB(ref GridBB, intersectingEntities);
+                        MyGamePruningStructure.GetAllEntitiesInOBB(
+                            ref GridBB,
+                            intersectingEntities
+                        );
 
                         var players = intersectingEntities.OfType<IMyPlayer>();
                         foreach (var player in players)
@@ -534,7 +562,10 @@ namespace Psycho.TradeLanes
                     }
                     catch (Exception e)
                     {
-                        MyAPIGateway.Utilities.ShowMessage("TRADE LANES CGL (foreach player)", e.Message);
+                        MyAPIGateway.Utilities.ShowMessage(
+                            "TRADE LANES CGL (foreach player)",
+                            e.Message
+                        );
                     }
                 }
             }
@@ -557,7 +588,10 @@ namespace Psycho.TradeLanes
                     {
                         // Attach the player back to the seat
                         seat.AttachPilot(player.Character);
-                        MyAPIGateway.Utilities.ShowMessage("TRADE LANES", $"{player.DisplayName} has been seated in {seat.DisplayName}.");
+                        MyAPIGateway.Utilities.ShowMessage(
+                            "TRADE LANES",
+                            $"{player.DisplayName} has been seated in {seat.DisplayName}."
+                        );
                     }
                     continue; // Skip further processing for seated players
                 }
@@ -565,19 +599,22 @@ namespace Psycho.TradeLanes
                 return;
                 //player.Character.Kill();
 
-                    // Check if the player is inside the grid's bounding box
-                    //if (!IsPlayerInsideGrid(player))
-                    //    continue;
+                // Check if the player is inside the grid's bounding box
+                //if (!IsPlayerInsideGrid(player))
+                //    continue;
 
-                    // Get the grid's velocity
-                    Vector3D gridVelocity = Grid.Physics?.LinearVelocity ?? Vector3D.Zero;
+                // Get the grid's velocity
+                Vector3D gridVelocity = Grid.Physics?.LinearVelocity ?? Vector3D.Zero;
 
                 // Apply the grid's velocity to the player
                 player.Character.Physics.LinearVelocity = gridVelocity;
 
                 // Transform the player's position relative to the grid
                 Vector3D playerWorldPosition = player.Character.WorldMatrix.Translation;
-                Vector3D playerLocalPosition = Vector3D.Transform(playerWorldPosition, Grid.PositionComp.WorldMatrixInvScaled);
+                Vector3D playerLocalPosition = Vector3D.Transform(
+                    playerWorldPosition,
+                    Grid.PositionComp.WorldMatrixInvScaled
+                );
                 if (!PlayerPos.ContainsKey(player))
                     PlayerPos[player] = playerLocalPosition;
                 else
@@ -619,7 +656,10 @@ namespace Psycho.TradeLanes
                 // Update the stored position
                 PlayerPos[player] = playerLocalPosition;
 
-                Vector3D newPlayerWorldPosition = Vector3D.Transform(playerLocalPosition, Grid.WorldMatrix);
+                Vector3D newPlayerWorldPosition = Vector3D.Transform(
+                    playerLocalPosition,
+                    Grid.WorldMatrix
+                );
 
                 // Update the player's position
                 var newPlayerMatrix = player.Character.WorldMatrix;
@@ -663,13 +703,19 @@ namespace Psycho.TradeLanes
                 {
                     Players.Add(player);
                     if (!PlayerPos.ContainsKey(player))
-                        PlayerPos[player] = Vector3D.Transform(player.Character.WorldMatrix.Translation, Grid.PositionComp.WorldMatrixInvScaled);
+                        PlayerPos[player] = Vector3D.Transform(
+                            player.Character.WorldMatrix.Translation,
+                            Grid.PositionComp.WorldMatrixInvScaled
+                        );
                 }
             }
 
             if (Players.Count == 0)
             {
-                MyAPIGateway.Utilities.ShowMessage("TRADE LANES CustomGridLogic", "No players found in trade lane.");
+                MyAPIGateway.Utilities.ShowMessage(
+                    "TRADE LANES CustomGridLogic",
+                    "No players found in trade lane."
+                );
             }
         }
 
@@ -690,7 +736,10 @@ namespace Psycho.TradeLanes
 
             if (Players.Count == 0)
             {
-                MyAPIGateway.Utilities.ShowMessage("TRADE LANES CustomGridLogic", "No players found in trade lane.");
+                MyAPIGateway.Utilities.ShowMessage(
+                    "TRADE LANES CustomGridLogic",
+                    "No players found in trade lane."
+                );
             }
         }
 
@@ -718,11 +767,11 @@ namespace Psycho.TradeLanes
 
             var shipControllers = new List<IMyShipController>();
             var grid = Grid as IMyCubeGrid;
-            // Ensure the grid is valid  
+            // Ensure the grid is valid
             if (grid == null)
                 return;
 
-            // Iterate through all blocks on the grid  
+            // Iterate through all blocks on the grid
             var fatBlocks = grid.GetFatBlocks<IMyCubeBlock>();
             foreach (var block in fatBlocks)
             {
@@ -754,7 +803,10 @@ namespace Psycho.TradeLanes
 
             if (Players.Count == 0)
             {
-                MyAPIGateway.Utilities.ShowMessage("TRADE LANES CustomGridLogic", "No players found in trade lane.");
+                MyAPIGateway.Utilities.ShowMessage(
+                    "TRADE LANES CustomGridLogic",
+                    "No players found in trade lane."
+                );
             }
         }
 
@@ -767,7 +819,10 @@ namespace Psycho.TradeLanes
             Vector3D playerWorldPosition = player.Character.WorldAABB.Center;
 
             // Transform the player's position to the grid's local space
-            Vector3D playerLocalPosition = Vector3D.Transform(playerWorldPosition, Grid.PositionComp.WorldMatrixInvScaled);
+            Vector3D playerLocalPosition = Vector3D.Transform(
+                playerWorldPosition,
+                Grid.PositionComp.WorldMatrixInvScaled
+            );
 
             // Get the grid's local bounding box
             BoundingBoxD gridLocalBoundingBox = Grid.PositionComp.LocalAABB;
@@ -776,13 +831,27 @@ namespace Psycho.TradeLanes
             return gridLocalBoundingBox.Contains(playerLocalPosition) == ContainmentType.Contains;
         }
 
-        public static void DrawOBB(MyOrientedBoundingBoxD obb, Color color, MySimpleObjectRasterizer raster = MySimpleObjectRasterizer.Wireframe, float thickness = 0.01f)
+        public static void DrawOBB(
+            MyOrientedBoundingBoxD obb,
+            Color color,
+            MySimpleObjectRasterizer raster = MySimpleObjectRasterizer.Wireframe,
+            float thickness = 0.01f
+        )
         {
             var material = MyStringId.GetOrCompute("Square");
             var box = new BoundingBoxD(-obb.HalfExtent, obb.HalfExtent);
             var wm = MatrixD.CreateFromQuaternion(obb.Orientation);
             wm.Translation = obb.Center;
-            MySimpleObjectDraw.DrawTransparentBox(ref wm, ref box, ref color, raster, 1, thickness, material, material);
+            MySimpleObjectDraw.DrawTransparentBox(
+                ref wm,
+                ref box,
+                ref color,
+                raster,
+                1,
+                thickness,
+                material,
+                material
+            );
         }
 
         // Runs on the server and, for the sounds and particles, on every client
@@ -832,11 +901,22 @@ namespace Psycho.TradeLanes
 
                     if (Grid?.Physics != null && grid.ControlSystem != null)
                     {
-                        var controller = grid.ControlSystem.CurrentShipController as IMyShipController;
+                        var controller =
+                            grid.ControlSystem.CurrentShipController as IMyShipController;
                         if (controller != null && controller.IsUnderControl)
                         {
-                            var pointOffset = WarpPoint(Grid, controller.WorldMatrix.Backward, false, 0f);
-                            ShipParticles = SpawnParticleEffects(Grid as MyEntity, "RingsDisengage", MatrixD.Identity, pointOffset);
+                            var pointOffset = WarpPoint(
+                                Grid,
+                                controller.WorldMatrix.Backward,
+                                false,
+                                0f
+                            );
+                            ShipParticles = SpawnParticleEffects(
+                                Grid as MyEntity,
+                                "RingsDisengage",
+                                MatrixD.Identity,
+                                pointOffset
+                            );
                         }
                     }
                     break;
@@ -854,12 +934,23 @@ namespace Psycho.TradeLanes
 
                     if (Grid?.Physics != null && grid.ControlSystem != null)
                     {
-                        var controller = grid.ControlSystem.CurrentShipController as IMyShipController;
+                        var controller =
+                            grid.ControlSystem.CurrentShipController as IMyShipController;
                         if (controller != null && controller.IsUnderControl)
                         {
                             MatrixD flippedMatrix = controller.LocalMatrix;
-                            var pointOffset = WarpPoint(Grid, controller.WorldMatrix.Backward, false, 0f);
-                            ShipParticles = SpawnParticleEffects(Grid as MyEntity, "RingsDisengage", flippedMatrix, pointOffset);
+                            var pointOffset = WarpPoint(
+                                Grid,
+                                controller.WorldMatrix.Backward,
+                                false,
+                                0f
+                            );
+                            ShipParticles = SpawnParticleEffects(
+                                Grid as MyEntity,
+                                "RingsDisengage",
+                                flippedMatrix,
+                                pointOffset
+                            );
                         }
                     }
                     break;
@@ -871,17 +962,38 @@ namespace Psycho.TradeLanes
 
                     if (Grid?.Physics != null && grid.ControlSystem != null)
                     {
-                        var controller = grid.ControlSystem.CurrentShipController as IMyShipController;
+                        var controller =
+                            grid.ControlSystem.CurrentShipController as IMyShipController;
                         if (controller != null && controller.IsUnderControl)
                         {
                             MatrixD flippedMatrix = controller.LocalMatrix;
                             flippedMatrix.Forward = -flippedMatrix.Forward; // Flip the forward direction
 
-                            var pointOffset = WarpPoint(Grid, controller.WorldMatrix.Forward, true, 0f);
-                            ShipParticles = SpawnParticleEffects(Grid as MyEntity, ShipParticlesName, flippedMatrix, pointOffset);
+                            var pointOffset = WarpPoint(
+                                Grid,
+                                controller.WorldMatrix.Forward,
+                                true,
+                                0f
+                            );
+                            ShipParticles = SpawnParticleEffects(
+                                Grid as MyEntity,
+                                ShipParticlesName,
+                                flippedMatrix,
+                                pointOffset
+                            );
                             //pointOffset = WarpPoint(Grid, controller.WorldMatrix.Forward, false, 210f);
-                            pointOffset = WarpPoint(Grid, controller.WorldMatrix.Forward, false, 0f);
-                            PathPartciles = SpawnParticleEffects(Grid as MyEntity, PathParticlesName, flippedMatrix, pointOffset);
+                            pointOffset = WarpPoint(
+                                Grid,
+                                controller.WorldMatrix.Forward,
+                                false,
+                                0f
+                            );
+                            PathPartciles = SpawnParticleEffects(
+                                Grid as MyEntity,
+                                PathParticlesName,
+                                flippedMatrix,
+                                pointOffset
+                            );
                         }
                     }
 
@@ -900,7 +1012,13 @@ namespace Psycho.TradeLanes
             return soundPair;
         }
 
-        public void PlaySound(MyEntity3DSoundEmitter emitter, MySoundPair sound, ref MySoundPair activeSound, float volume = 1f, bool forceStop = false)
+        public void PlaySound(
+            MyEntity3DSoundEmitter emitter,
+            MySoundPair sound,
+            ref MySoundPair activeSound,
+            float volume = 1f,
+            bool forceStop = false
+        )
         {
             //if (emitter == null || volume == 0 || emitter.VolumeMultiplier == volume)
             if (emitter == null || volume == 0)
@@ -937,7 +1055,13 @@ namespace Psycho.TradeLanes
             return soundEmitter;
         }
 
-        public MyEntity3DSoundEmitter SpawnSoundEmitter(MyEntity parent, MySoundPair soundPair, ref MySoundPair activeSound, float volume = 1, float distance = 100)
+        public MyEntity3DSoundEmitter SpawnSoundEmitter(
+            MyEntity parent,
+            MySoundPair soundPair,
+            ref MySoundPair activeSound,
+            float volume = 1,
+            float distance = 100
+        )
         {
             MyEntity3DSoundEmitter soundEmitter = null;
             soundEmitter = new MyEntity3DSoundEmitter(parent);
@@ -951,7 +1075,12 @@ namespace Psycho.TradeLanes
             return soundEmitter;
         }
 
-        public MyEntity3DSoundEmitter SpawnSoundEmitter(MyEntity parent, string soundId, float volume = 1, float distance = 100)
+        public MyEntity3DSoundEmitter SpawnSoundEmitter(
+            MyEntity parent,
+            string soundId,
+            float volume = 1,
+            float distance = 100
+        )
         {
             MyEntity3DSoundEmitter soundEmitter = null;
             soundEmitter = new MyEntity3DSoundEmitter(parent);
@@ -978,7 +1107,13 @@ namespace Psycho.TradeLanes
             return soundEmitter;
         }
 
-        public bool SpawnSoundEmitter(MyEntity parent, string soundId, ref MyEntity3DSoundEmitter emitter, float volume = 1, float distance = 100)
+        public bool SpawnSoundEmitter(
+            MyEntity parent,
+            string soundId,
+            ref MyEntity3DSoundEmitter emitter,
+            float volume = 1,
+            float distance = 100
+        )
         {
             //MyEntity3DSoundEmitter soundEmitter = null;
             //soundEmitter = new MyEntity3DSoundEmitter(parent as MyEntity);
@@ -1016,7 +1151,11 @@ namespace Psycho.TradeLanes
             emitter = null;
         }
 
-        public MyEntity3DSoundEmitter SpawnSoundEmitter(IMyEntity parent, string soundId, float volume = 1)
+        public MyEntity3DSoundEmitter SpawnSoundEmitter(
+            IMyEntity parent,
+            string soundId,
+            float volume = 1
+        )
         {
             MyEntity3DSoundEmitter soundEmitter = null;
             soundEmitter = new MyEntity3DSoundEmitter(parent as MyEntity);
@@ -1026,7 +1165,12 @@ namespace Psycho.TradeLanes
             return soundEmitter;
         }
 
-        public void SpawnSoundEmitter(IMyEntity parent, string soundId, ref MyEntity3DSoundEmitter emitter, float volume = 1)
+        public void SpawnSoundEmitter(
+            IMyEntity parent,
+            string soundId,
+            ref MyEntity3DSoundEmitter emitter,
+            float volume = 1
+        )
         {
             //MyEntity3DSoundEmitter soundEmitter = null;
             //soundEmitter = new MyEntity3DSoundEmitter(parent as MyEntity);
@@ -1046,7 +1190,12 @@ namespace Psycho.TradeLanes
 
         #region PARTICLE EFFECTS
 
-        private Vector3D WarpPoint(MyCubeGrid grid, Vector3D direction, bool forwardOffset = true, double offset = 0)
+        private Vector3D WarpPoint(
+            MyCubeGrid grid,
+            Vector3D direction,
+            bool forwardOffset = true,
+            double offset = 0
+        )
         {
             if (grid == null || grid.Physics == null)
                 return Vector3D.Zero;
@@ -1059,9 +1208,10 @@ namespace Psycho.TradeLanes
 
             // Calculate the half-extent in the supplied direction
             Vector3D halfExtent = gridBoundingBox.HalfExtents;
-            double halfExtentInDirection = Math.Abs(Vector3D.Dot(normalizedDirection, Vector3D.Right) * halfExtent.X) +
-                                           Math.Abs(Vector3D.Dot(normalizedDirection, Vector3D.Up) * halfExtent.Y) +
-                                           Math.Abs(Vector3D.Dot(normalizedDirection, Vector3D.Forward) * halfExtent.Z);
+            double halfExtentInDirection =
+                Math.Abs(Vector3D.Dot(normalizedDirection, Vector3D.Right) * halfExtent.X)
+                + Math.Abs(Vector3D.Dot(normalizedDirection, Vector3D.Up) * halfExtent.Y)
+                + Math.Abs(Vector3D.Dot(normalizedDirection, Vector3D.Forward) * halfExtent.Z);
 
             /*
             // Calculate the warp point at the start of the bounding box in the supplied direction
@@ -1073,18 +1223,29 @@ namespace Psycho.TradeLanes
             if (forwardOffset)
             {
                 // Back of the bounding box
-                warpPoint = gridBoundingBox.Center - (normalizedDirection * halfExtentInDirection) + (normalizedDirection * offset);
+                warpPoint =
+                    gridBoundingBox.Center
+                    - (normalizedDirection * halfExtentInDirection)
+                    + (normalizedDirection * offset);
             }
             else
             {
                 // Front of the bounding box with inverted forward half-extent offset
-                warpPoint = gridBoundingBox.Center + (normalizedDirection * halfExtentInDirection) + (normalizedDirection * offset);
+                warpPoint =
+                    gridBoundingBox.Center
+                    + (normalizedDirection * halfExtentInDirection)
+                    + (normalizedDirection * offset);
             }
 
             return warpPoint;
         }
 
-        private MyParticleEffect SpawnParticleEffectsXXX(MyCubeGrid grid, string subtypeId, MatrixD localMatrix, uint parentId = uint.MaxValue)
+        private MyParticleEffect SpawnParticleEffectsXXX(
+            MyCubeGrid grid,
+            string subtypeId,
+            MatrixD localMatrix,
+            uint parentId = uint.MaxValue
+        )
         {
             /*
                 if (grid == null)
@@ -1111,7 +1272,11 @@ namespace Psycho.TradeLanes
             return null;
         }
 
-        private MyParticleEffect SpawnParticleEffect(MyEntity parent, string subtypeId, MatrixD localMatrix)
+        private MyParticleEffect SpawnParticleEffect(
+            MyEntity parent,
+            string subtypeId,
+            MatrixD localMatrix
+        )
         {
             //MyAPIGateway.Utilities.ShowNotification("TL: Spawn Particles 2");
             //MatrixD worldMatrix = localMatrix * parent.WorldMatrix;
@@ -1130,19 +1295,35 @@ namespace Psycho.TradeLanes
                 Vector3D boundingBoxCenter = parentBoundingBox.Center;
 
                 // Transform the center to the parent's local space
-                Vector3D localBoundingBoxCenter = Vector3D.Transform(boundingBoxCenter, parent.PositionComp.WorldMatrixInvScaled);
+                Vector3D localBoundingBoxCenter = Vector3D.Transform(
+                    boundingBoxCenter,
+                    parent.PositionComp.WorldMatrixInvScaled
+                );
 
                 // Set the localMatrix.Translation to the local bounding box center
                 localMatrix.Translation = localBoundingBoxCenter;
             }
 
-            if (!MyParticlesManager.TryCreateParticleEffect(subtypeId, ref localMatrix, ref worldPos, parentId, out effect))
+            if (
+                !MyParticlesManager.TryCreateParticleEffect(
+                    subtypeId,
+                    ref localMatrix,
+                    ref worldPos,
+                    parentId,
+                    out effect
+                )
+            )
                 return null;
             //effect.UserScale = 0.1f;
             return effect;
         }
 
-        private MyParticleEffect SpawnParticleEffects(MyEntity parent, string subtypeId, MatrixD localMatrix, Vector3D offset)
+        private MyParticleEffect SpawnParticleEffects(
+            MyEntity parent,
+            string subtypeId,
+            MatrixD localMatrix,
+            Vector3D offset
+        )
         {
             //MyAPIGateway.Utilities.ShowNotification("TL: Spawn Particles 2");
             //MatrixD worldMatrix = localMatrix * parent.WorldMatrix;
@@ -1161,19 +1342,34 @@ namespace Psycho.TradeLanes
                 Vector3D boundingBoxCenter = parentBoundingBox.Center;
 
                 // Transform the center to the parent's local space
-                Vector3D localBoundingBoxCenter = Vector3D.Transform(offset, parent.PositionComp.WorldMatrixInvScaled);
+                Vector3D localBoundingBoxCenter = Vector3D.Transform(
+                    offset,
+                    parent.PositionComp.WorldMatrixInvScaled
+                );
 
                 // Set the localMatrix.Translation to the local bounding box center
                 localMatrix.Translation = localBoundingBoxCenter;
             }
 
-            if (!MyParticlesManager.TryCreateParticleEffect(subtypeId, ref localMatrix, ref worldPos, parentId, out effect))
+            if (
+                !MyParticlesManager.TryCreateParticleEffect(
+                    subtypeId,
+                    ref localMatrix,
+                    ref worldPos,
+                    parentId,
+                    out effect
+                )
+            )
                 return null;
             //effect.UserScale = 0.1f;
             return effect;
         }
 
-        private MyParticleEffect SpawnParticleEffectsXXX(MyEntity parent, string subtypeId, MatrixD localMatrix)
+        private MyParticleEffect SpawnParticleEffectsXXX(
+            MyEntity parent,
+            string subtypeId,
+            MatrixD localMatrix
+        )
         {
             MyAPIGateway.Utilities.ShowMessage("TL", "Spawn Particles 1");
             //MatrixD worldMatrix = localMatrix * parent.WorldMatrix;
@@ -1182,7 +1378,15 @@ namespace Psycho.TradeLanes
             Vector3D worldPos = parent.WorldMatrix.Translation;
             //uint parentId = parent.Render.GetRenderObjectID();
             uint parentId = uint.MaxValue;
-            if (!MyParticlesManager.TryCreateParticleEffect(subtypeId, ref localMatrix, ref worldPos, parentId, out effect))
+            if (
+                !MyParticlesManager.TryCreateParticleEffect(
+                    subtypeId,
+                    ref localMatrix,
+                    ref worldPos,
+                    parentId,
+                    out effect
+                )
+            )
                 return null;
             //effect.UserScale = 0.1f;
             return effect;
@@ -1292,13 +1496,19 @@ namespace Psycho.TradeLanes
                             break;
 
                         default:
-                            MyAPIGateway.Utilities.ShowMessage("Star Engine", $"Unknown command: {command}");
+                            MyAPIGateway.Utilities.ShowMessage(
+                                "Star Engine",
+                                $"Unknown command: {command}"
+                            );
                             break;
                     }
                 }
                 else
                 {
-                    MyAPIGateway.Utilities.ShowMessage("Star Engine", "Usage: /starengine <setting> <value>");
+                    MyAPIGateway.Utilities.ShowMessage(
+                        "Star Engine",
+                        "Usage: /starengine <setting> <value>"
+                    );
                 }
             }
         }
