@@ -4205,11 +4205,22 @@ namespace Psycho.TradeLanes
         // stand-ins have a couple of hundred rings (SE-2913). Only a grid with its dampeners
         // off can dock, and there are usually none near a ring, so the grids with dampeners
         // off are collected once a frame, and a ring's query runs only if one may be in it.
+        // They are sorted by X, so a ring looks only at those in its X range.
         static readonly List<BoundingSphereD> DampenersOffGrids = new List<BoundingSphereD>();
         static readonly HashSet<IMyEntity> NoEntities = new HashSet<IMyEntity>();
         static readonly Func<IMyEntity, bool> CollectDampenersOffGrid = AddDampenersOffGrid;
+        static readonly CenterXComparer ByCenterX = new CenterXComparer();
         static readonly List<MyEntity> TriggerBoxEntities = new List<MyEntity>();
         static int DampenersOffGridsFrame = -1;
+        static double DampenersOffMaxRadius;
+
+        class CenterXComparer : IComparer<BoundingSphereD>
+        {
+            public int Compare(BoundingSphereD a, BoundingSphereD b)
+            {
+                return a.Center.X.CompareTo(b.Center.X);
+            }
+        }
 
         // The pruning tree keeps a grid in a box that may be larger than and behind the grid:
         // MyGamePruningStructure.GetEntityAABB adds 5 frames of velocity, capped at 10 km/s,
@@ -4234,6 +4245,7 @@ namespace Psycho.TradeLanes
                 + PruningVelocityReach
                 + speed * PruningLagFrames / 60;
             DampenersOffGrids.Add(volume);
+            DampenersOffMaxRadius = Math.Max(DampenersOffMaxRadius, volume.Radius);
             return false;
         }
 
@@ -4244,12 +4256,26 @@ namespace Psycho.TradeLanes
             {
                 DampenersOffGridsFrame = frame;
                 DampenersOffGrids.Clear();
+                DampenersOffMaxRadius = 0;
                 MyAPIGateway.Entities.GetEntities(NoEntities, CollectDampenersOffGrid);
+                DampenersOffGrids.Sort(ByCenterX);
             }
 
             double boxRadius = box.HalfExtent.Length();
-            foreach (var grid in DampenersOffGrids)
+            double minX = box.Center.X - boxRadius - DampenersOffMaxRadius;
+            double maxX = box.Center.X + boxRadius + DampenersOffMaxRadius;
+            int first = 0, end = DampenersOffGrids.Count;
+            while (first < end)
             {
+                int middle = (first + end) / 2;
+                if (DampenersOffGrids[middle].Center.X < minX)
+                    first = middle + 1;
+                else
+                    end = middle;
+            }
+            for (int i = first; i < DampenersOffGrids.Count && DampenersOffGrids[i].Center.X <= maxX; i++)
+            {
+                var grid = DampenersOffGrids[i];
                 double reach = grid.Radius + boxRadius;
                 if (Vector3D.DistanceSquared(grid.Center, box.Center) <= reach * reach)
                     return true;
