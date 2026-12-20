@@ -356,7 +356,9 @@ namespace Psycho.TradeLanes
                     lane = new TradeLaneComputerBlockLogic();
                     lane.InitStandIn();
                     StandInLanes[entry.Id] = lane;
-                    MyLog.Default.WriteLine($"TradeLanes: docking at computer {entry.Id}'s rings here, it is loaded elsewhere");
+                    MyLog.Default.WriteLine(
+                        $"TradeLanes: docking at computer {entry.Id}'s rings here, it is loaded elsewhere"
+                    );
                 }
                 lane.ApplyLaneInfo(info);
                 StandInApplied[entry.Id] = key;

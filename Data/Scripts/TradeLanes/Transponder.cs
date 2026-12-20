@@ -1,62 +1,62 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
+using System.Runtime.Remoting.Messaging;
+using System.Security.Cryptography;
 using System.Text;
 using System.Threading.Tasks;
+using System.Xml.Serialization;
+using ObjectBuilders.SafeZone;
+using ParallelTasks;
+using ProtoBuf;
 using Sandbox.Common;
 using Sandbox.Common.ObjectBuilders;
 using Sandbox.Common.ObjectBuilders.Definitions;
 using Sandbox.Definitions;
+using Sandbox.Engine.Platform;
 using Sandbox.Game;
 using Sandbox.Game.Entities;
+using Sandbox.Game.Entities.Cube;
 using Sandbox.Game.EntityComponents;
 using Sandbox.Game.GameSystems;
-using Sandbox.ModAPI;
-using Sandbox.ModAPI.Interfaces.Terminal;
-using SpaceEngineers.Game.ModAPI;
-using ProtoBuf;
-using VRage.Game;
-using VRage.Game.Components;
-using VRage.Game.Entity;
-using VRage.Game.ModAPI;
-using VRage.ModAPI;
-using VRage.ObjectBuilders;
-using VRage.Utils;
-using VRageMath;
-using static VRageRender.MyBillboard;
-using VRage.Game.Entity.UseObject;
-using VRage.Network;
+using Sandbox.Game.Lights;
 using Sandbox.Game.Localization;
 using Sandbox.Game.World;
-using VRage.Library.Utils;
+using Sandbox.Game.WorldEnvironment.ObjectBuilders;
+using Sandbox.ModAPI;
+using Sandbox.ModAPI.Interfaces.Terminal;
+using SpaceEngineers.Game.Entities.Blocks.SafeZone;
+using SpaceEngineers.Game.ModAPI;
+using VRage;
 //using static VRage.Audio.MyCueBank;
 using VRage.Audio;
-using VRage.Voxels;
-using static VRage.Game.MyObjectBuilder_BehaviorTreeDecoratorNode;
-
-using System.IO;
-using System.Xml.Serialization;
-using System.Runtime.Remoting.Messaging;
-using static VRage.Game.MyObjectBuilder_Checkpoint;
-using VRage.ObjectBuilders.Voxels;
-using System.Net;
-using System.Net.Sockets;
-using ParallelTasks;
-using static VRage.Game.MyObjectBuilder_CurveDefinition;
-using ObjectBuilders.SafeZone;
-using Sandbox.Game.WorldEnvironment.ObjectBuilders;
-using Sandbox.Engine.Platform;
-using Sandbox.Game.Lights;
-using VRageRender.Lights;
-using VRage;
+using VRage.Game;
+using VRage.Game.Components;
 using VRage.Game.Entities;
-using static VRage.Game.MyObjectBuilder_SessionComponentMission;
-using SpaceEngineers.Game.Entities.Blocks.SafeZone;
+using VRage.Game.Entity;
+using VRage.Game.Entity.UseObject;
+using VRage.Game.ModAPI;
 using VRage.Game.ObjectBuilders.Components;
-using Sandbox.Game.Entities.Cube;
-using System.Net.NetworkInformation;
-using System.Net.Http.Headers;
-using System.Security.Cryptography;
+using VRage.Library.Utils;
+using VRage.ModAPI;
+using VRage.Network;
+using VRage.ObjectBuilders;
+using VRage.ObjectBuilders.Voxels;
+using VRage.Utils;
+using VRage.Voxels;
+using VRageMath;
+using VRageRender.Lights;
+using static VRage.Game.MyObjectBuilder_BehaviorTreeDecoratorNode;
+using static VRage.Game.MyObjectBuilder_Checkpoint;
+using static VRage.Game.MyObjectBuilder_CurveDefinition;
+using static VRage.Game.MyObjectBuilder_SessionComponentMission;
+using static VRageRender.MyBillboard;
+
 //using Microsoft.Xml.Serialization.GeneratedAssembly;
 //using static System.Collections.Specialized.BitVector32;
 
@@ -83,7 +83,7 @@ namespace Psycho.TradeLanes
 
         public override void Init(MyObjectBuilder_EntityBase objectBuilder)
         {
-            if (!Enabled)   
+            if (!Enabled)
                 return;
 
             if (Debug)
@@ -103,19 +103,28 @@ namespace Psycho.TradeLanes
         public override void UpdateOnceBeforeFrame()
         {
             if (Debug)
-                MyAPIGateway.Utilities.ShowMessage("TradeLane Transponder", "UpdateOnceBeforeFrame");
+                MyAPIGateway.Utilities.ShowMessage(
+                    "TradeLane Transponder",
+                    "UpdateOnceBeforeFrame"
+                );
 
             TransponderBlock = Entity as IMyTransponder;
 
             if (TransponderBlock != null)
             {
                 if (Debug)
-                    MyAPIGateway.Utilities.ShowMessage("TradeLane Transponder", "PREP FOR CONTROLS");
+                    MyAPIGateway.Utilities.ShowMessage(
+                        "TradeLane Transponder",
+                        "PREP FOR CONTROLS"
+                    );
                 // Add terminal controls
                 if (!ControlsAdded && MyAPIGateway.TerminalControls != null)
                 {
                     if (Debug)
-                        MyAPIGateway.Utilities.ShowMessage("TradeLane Transponder", "SETUP CONTROLS");
+                        MyAPIGateway.Utilities.ShowMessage(
+                            "TradeLane Transponder",
+                            "SETUP CONTROLS"
+                        );
                     //AddDockButton();
                     //AddCancelDockButton();
                     AddToolbarActions();
@@ -123,7 +132,10 @@ namespace Psycho.TradeLanes
                 }
 
                 if (Debug)
-                    MyAPIGateway.Utilities.ShowMessage("TradeLane Transponder", "Subscribing to events");
+                    MyAPIGateway.Utilities.ShowMessage(
+                        "TradeLane Transponder",
+                        "Subscribing to events"
+                    );
                 TransponderBlock.SignalReceived += OnSignalReceived;
                 //TransponderBlock.TriggeredBySignal += OnSignalReceived2;
             }
@@ -143,15 +155,22 @@ namespace Psycho.TradeLanes
 
         private void OnSignalReceived(int channel)
         {
-            if (TransponderBlock?.CubeGrid?.Physics == null) return;
+            if (TransponderBlock?.CubeGrid?.Physics == null)
+                return;
 
             switch (channel)
             {
                 case DockChannel: // Dock signal
-                    MyAPIGateway.Utilities.ShowMessage("OnSignalReceived", "Docking signal received.!!");
+                    MyAPIGateway.Utilities.ShowMessage(
+                        "OnSignalReceived",
+                        "Docking signal received.!!"
+                    );
                     break;
                 case CancelChannel: // Cancel signal (unused)
-                    MyAPIGateway.Utilities.ShowMessage("OnSignalReceived", "Cancel docking signal received.!!");
+                    MyAPIGateway.Utilities.ShowMessage(
+                        "OnSignalReceived",
+                        "Cancel docking signal received.!!"
+                    );
                     break;
                 default:
                     //MyAPIGateway.Utilities.ShowMessage("OnSignalReceived", $"Signal received: {channel}");
@@ -161,7 +180,8 @@ namespace Psycho.TradeLanes
 
         private void OnSignalReceived2(int channel)
         {
-            if (TransponderBlock?.CubeGrid?.Physics == null) return;
+            if (TransponderBlock?.CubeGrid?.Physics == null)
+                return;
 
             switch (channel)
             {
@@ -170,19 +190,31 @@ namespace Psycho.TradeLanes
                     // Add your docking logic here
                     break;
                 case 99: // Cancel dock signal
-                    MyAPIGateway.Utilities.ShowMessage("OnSignalReceived2", "Cancel docking signal received.");
+                    MyAPIGateway.Utilities.ShowMessage(
+                        "OnSignalReceived2",
+                        "Cancel docking signal received."
+                    );
                     // Add your cancel docking logic here
                     break;
                 case 101: // Dock signal
-                    MyAPIGateway.Utilities.ShowMessage("OnSignalReceived2", "Docking signal received.!!");
+                    MyAPIGateway.Utilities.ShowMessage(
+                        "OnSignalReceived2",
+                        "Docking signal received.!!"
+                    );
                     // Add your docking logic here
                     break;
                 case 102: // Cancel dock signal
-                    MyAPIGateway.Utilities.ShowMessage("OnSignalReceived2", "Cancel docking signal received.!!");
+                    MyAPIGateway.Utilities.ShowMessage(
+                        "OnSignalReceived2",
+                        "Cancel docking signal received.!!"
+                    );
                     // Add your cancel docking logic here
                     break;
                 default:
-                    MyAPIGateway.Utilities.ShowMessage("OnSignalReceived2", $"Signal received: {channel}");
+                    MyAPIGateway.Utilities.ShowMessage(
+                        "OnSignalReceived2",
+                        $"Signal received: {channel}"
+                    );
                     break;
             }
         }
@@ -191,13 +223,17 @@ namespace Psycho.TradeLanes
         {
             if (Debug)
                 MyAPIGateway.Utilities.ShowMessage("TradeLane Transponder", "DOCK CONTROLS");
-            var dockButton = MyAPIGateway.TerminalControls.CreateControl<IMyTerminalControlButton, IMyTerminalBlock>("DockButton");
+            var dockButton = MyAPIGateway.TerminalControls.CreateControl<
+                IMyTerminalControlButton,
+                IMyTerminalBlock
+            >("DockButton");
             dockButton.Title = MyStringId.GetOrCompute("Dock");
             dockButton.Tooltip = MyStringId.GetOrCompute("Initiates docking.");
             dockButton.Action = DockAction;
             dockButton.SupportsMultipleBlocks = false;
             //dockButton.Visible = (block) => block.BlockDefinition.SubtypeId == "TradeLaneTransponder";
-            dockButton.Visible = (block) => block.BlockDefinition.SubtypeId.ToLower().Contains("transponder");
+            dockButton.Visible = (block) =>
+                block.BlockDefinition.SubtypeId.ToLower().Contains("transponder");
             MyAPIGateway.TerminalControls.AddControl<IMyTerminalBlock>(dockButton);
         }
 
@@ -205,14 +241,18 @@ namespace Psycho.TradeLanes
         {
             if (Debug)
                 MyAPIGateway.Utilities.ShowMessage("TradeLane Transponder", "CANCEL CONTROLS");
-            var cancelDockButton = MyAPIGateway.TerminalControls.CreateControl<IMyTerminalControlButton, IMyTerminalBlock>("CancelDockButton");
+            var cancelDockButton = MyAPIGateway.TerminalControls.CreateControl<
+                IMyTerminalControlButton,
+                IMyTerminalBlock
+            >("CancelDockButton");
             cancelDockButton.Title = MyStringId.GetOrCompute("Cancel Dock");
             cancelDockButton.Tooltip = MyStringId.GetOrCompute("Cancels docking.");
             cancelDockButton.Action = CancelAction;
             cancelDockButton.SupportsMultipleBlocks = false;
             //cancelDockButton.Visible = (block) => block.BlockDefinition.SubtypeId == "TradeLaneTransponder";
             //cancelDockButton.Visible = (block) => block.BlockDefinition.SubtypeId.ToLower().Contains("transponder");
-            cancelDockButton.Visible = (block) => block?.GameLogic?.GetAs<CustomTransponderLogic>() != null;
+            cancelDockButton.Visible = (block) =>
+                block?.GameLogic?.GetAs<CustomTransponderLogic>() != null;
             MyAPIGateway.TerminalControls.AddControl<IMyTerminalBlock>(cancelDockButton);
         }
 
@@ -304,9 +344,8 @@ namespace Psycho.TradeLanes
 
         void DockAction(IMyTerminalBlock block)
         {
-            if (block == null) return;
-
-
+            if (block == null)
+                return;
 
             //MyAPIGateway.Utilities.ShowMessage("Dock", "Docking initiated.");
             Dock = !Dock;
@@ -321,7 +360,8 @@ namespace Psycho.TradeLanes
 
         void CancelAction(IMyTerminalBlock block)
         {
-            if (block == null) return;
+            if (block == null)
+                return;
 
             //MyAPIGateway.Utilities.ShowMessage("Cancel Dock", "Docking canceled.");
             //MyAPIGateway.Utilities.ShowNotification("Cancel");

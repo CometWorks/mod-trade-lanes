@@ -1,8 +1,11 @@
 ﻿using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using ProtoBuf;
+using ProtoBuf.Meta;
 using Sandbox.Common;
 using Sandbox.Common.ObjectBuilders;
 using Sandbox.Common.ObjectBuilders.Definitions;
@@ -11,27 +14,24 @@ using Sandbox.Game;
 using Sandbox.Game.Entities;
 using Sandbox.Game.EntityComponents;
 using Sandbox.Game.GameSystems;
+using Sandbox.Game.Localization;
+using Sandbox.Game.World;
 using Sandbox.ModAPI;
 using Sandbox.ModAPI.Interfaces.Terminal;
 using SpaceEngineers.Game.ModAPI;
-using ProtoBuf;
+using VRage;
 using VRage.Game;
 using VRage.Game.Components;
 using VRage.Game.Entity;
+using VRage.Game.Entity.UseObject;
 using VRage.Game.ModAPI;
+using VRage.Input;
 using VRage.ModAPI;
+using VRage.Network;
 using VRage.ObjectBuilders;
 using VRage.Utils;
 using VRageMath;
 using static VRageRender.MyBillboard;
-using VRage.Game.Entity.UseObject;
-using VRage.Network;
-using Sandbox.Game.Localization;
-using Sandbox.Game.World;
-using System.Collections;
-using ProtoBuf.Meta;
-using VRage;
-using VRage.Input;
 
 // NOT ALL FEATRUES ARE IMPLEMENTED YET OR FULLY FLESHED OUT
 
@@ -53,7 +53,7 @@ namespace Psycho.TradeLanes
             Jump,
             PhaseShift,
             FrameShift,
-            Plaid
+            Plaid,
         }
 
         string SubtypeId = "TradeLaneComputer";
@@ -61,7 +61,8 @@ namespace Psycho.TradeLanes
         //Whale Oil | Dark Matter
         //Dark Matter Engine and Dark Matter Accelerator
 
-        public readonly string Plaid = "Ludicrous Mode for acceleration beyond its Insane Mode > Plaid Overtop Ludicrous Speed";
+        public readonly string Plaid =
+            "Ludicrous Mode for acceleration beyond its Insane Mode > Plaid Overtop Ludicrous Speed";
 
         public readonly float NormalSpeed = 80;
         public readonly float BoosterMaxSpeed = 300;
@@ -86,7 +87,9 @@ namespace Psycho.TradeLanes
         public float ShipSpeedLimit(bool largeGrid)
         {
             var environmentDefinition = MyDefinitionManager.Static.EnvironmentDefinition;
-            float current = largeGrid ? environmentDefinition.LargeShipMaxSpeed : environmentDefinition.SmallShipMaxSpeed;
+            float current = largeGrid
+                ? environmentDefinition.LargeShipMaxSpeed
+                : environmentDefinition.SmallShipMaxSpeed;
             if (current != (largeGrid ? LargeGridMaxSpeed : SmallGridMaxSpeed))
                 return current;
             return largeGrid ? LargeShipMaxSpeed : SmallShipMaxSpeed;
@@ -182,27 +185,36 @@ namespace Psycho.TradeLanes
                 CustomGridLogic.UpdateSettling();
             }
 
-            if (!DoOnce)
-            {
-                
-            }
+            if (!DoOnce) { }
 
             if (++updateAtFrame >= 300)
             {
                 if (MyAPIGateway.Session?.Player?.Character == null)
                     return;
 
-                var gpsList = MyAPIGateway.Session.GPS.GetGpsList(MyAPIGateway.Session.Player.IdentityId);
+                var gpsList = MyAPIGateway.Session.GPS.GetGpsList(
+                    MyAPIGateway.Session.Player.IdentityId
+                );
 
                 var gpsWithDistances = new List<GpsWithDistance>();
 
                 foreach (var gps in gpsList)
                 {
-                    if (gps.Name.Contains("Trade Lane") && gps.Description.Contains("Trade Lane Network"))
+                    if (
+                        gps.Name.Contains("Trade Lane")
+                        && gps.Description.Contains("Trade Lane Network")
+                    )
                     {
-                        Vector3D characterLocation = MyAPIGateway.Session.Player.Character.WorldMatrix.Translation;
+                        Vector3D characterLocation = MyAPIGateway
+                            .Session
+                            .Player
+                            .Character
+                            .WorldMatrix
+                            .Translation;
                         double distance = Vector3D.Distance(characterLocation, gps.Coords);
-                        gpsWithDistances.Add(new GpsWithDistance { Gps = gps, Distance = distance });
+                        gpsWithDistances.Add(
+                            new GpsWithDistance { Gps = gps, Distance = distance }
+                        );
                     }
                 }
 
@@ -213,11 +225,19 @@ namespace Psycho.TradeLanes
                     var gpsWithDistance = gpsWithDistances[i];
                     if (gpsWithDistance.Gps.Name.Contains(". Trade Lane"))
                     {
-                        string result = (i + 1) + ". " + gpsWithDistance.Gps.Name.Substring(gpsWithDistance.Gps.Name.IndexOf('.') + 1).Trim();
+                        string result =
+                            (i + 1)
+                            + ". "
+                            + gpsWithDistance
+                                .Gps.Name.Substring(gpsWithDistance.Gps.Name.IndexOf('.') + 1)
+                                .Trim();
                         if (gpsWithDistance.Gps.Name != result)
                         {
                             gpsWithDistance.Gps.Name = result;
-                            MyAPIGateway.Session.GPS.ModifyGps(MyAPIGateway.Session.Player.IdentityId, gpsWithDistance.Gps);
+                            MyAPIGateway.Session.GPS.ModifyGps(
+                                MyAPIGateway.Session.Player.IdentityId,
+                                gpsWithDistance.Gps
+                            );
                         }
                     }
                     else
@@ -226,7 +246,10 @@ namespace Psycho.TradeLanes
                         if (gpsWithDistance.Gps.Name != result)
                         {
                             gpsWithDistance.Gps.Name = result;
-                            MyAPIGateway.Session.GPS.ModifyGps(MyAPIGateway.Session.Player.IdentityId, gpsWithDistance.Gps);
+                            MyAPIGateway.Session.GPS.ModifyGps(
+                                MyAPIGateway.Session.Player.IdentityId,
+                                gpsWithDistance.Gps
+                            );
                         }
                     }
                 }
